@@ -1,0 +1,86 @@
+diff --git a/src/routes.js b/src/routes.js
+index 273738a..600a4b1 100644
+--- a/src/routes.js
++++ b/src/routes.js
+@@ -2,7 +2,7 @@
+ // the server picks the first route whose pattern and method match.
+ import { readJsonBody, sendError, sendJson, sendNoContent } from './http.js';
+ import { pageParams, paginate, parseBoolParam } from './query.js';
+-import { validateTodoInput } from './validate.js';
++import { validateBulkUpdate, validateTodoInput } from './validate.js';
+ 
+ export function createRoutes(store) {
+   async function listTodos(req, res, url) {
+@@ -35,6 +35,16 @@ export function createRoutes(store) {
+     sendJson(res, 200, todo);
+   }
+ 
++  async function updateTodos(req, res) {
++    const result = validateBulkUpdate(await readJsonBody(req));
++    if (result.errors) return sendError(res, 400, 'invalid update', result.errors);
++    const { ids, done } = result.value;
++    // Check every id before changing any, so a bad one leaves all untouched.
++    const missing = ids.filter((id) => !store.get(id));
++    if (missing.length > 0) return sendError(res, 404, 'todo not found', missing);
++    sendJson(res, 200, { items: ids.map((id) => store.update(id, { done })) });
++  }
++
+   async function deleteTodo(req, res, url, params) {
+     const id = Number(params.id);
+     if (!Number.isInteger(id) || id <= 0) return sendError(res, 400, 'invalid id');
+@@ -45,6 +55,7 @@ export function createRoutes(store) {
+   return [
+     { method: 'GET', pattern: /^\/todos$/, handler: listTodos },
+     { method: 'POST', pattern: /^\/todos$/, handler: createTodo },
++    { method: 'PATCH', pattern: /^\/todos$/, handler: updateTodos },
+     { method: 'GET', pattern: /^\/todos\/(?<id>[^/]+)$/, handler: getTodo },
+     { method: 'PATCH', pattern: /^\/todos\/(?<id>[^/]+)$/, handler: updateTodo },
+     { method: 'DELETE', pattern: /^\/todos\/(?<id>[^/]+)$/, handler: deleteTodo },
+diff --git a/src/validate.js b/src/validate.js
+index 2956a70..415229d 100644
+--- a/src/validate.js
++++ b/src/validate.js
+@@ -40,3 +40,23 @@ export function validateTodoInput(body, { partial = false } = {}) {
+ 
+   return errors.length > 0 ? { errors } : { value };
+ }
++
++/**
++ * Validate a bulk update body: `{ ids, done }`, where ids is a non-empty list
++ * of todo ids. Returns `{ value }` with duplicate ids dropped, or `{ errors }`.
++ */
++export function validateBulkUpdate(body) {
++  if (body === null || typeof body !== 'object' || Array.isArray(body)) {
++    return { errors: ['body must be a JSON object'] };
++  }
++  const errors = [];
++  for (const key of Object.keys(body)) {
++    if (key !== 'ids' && key !== 'done') errors.push(`unknown field: ${key}`);
++  }
++  const { ids, done } = body;
++  if (!Array.isArray(ids) || ids.length === 0 || !ids.every((id) => Number.isInteger(id) && id > 0)) {
++    errors.push('ids must be a non-empty list of positive whole numbers');
++  }
++  if (typeof done !== 'boolean') errors.push('done must be a boolean');
++  return errors.length > 0 ? { errors } : { value: { ids: [...new Set(ids)], done } };
++}
+diff --git a/test/api.test.js b/test/api.test.js
+index a5116e8..0f065e7 100644
+--- a/test/api.test.js
++++ b/test/api.test.js
+@@ -50,6 +50,15 @@ describe('todos API', () => {
+     expect(updated.body.done).toBe(true);
+   });
+ 
++  it('marks several todos done at once, or none when one id is bad', async () => {
++    await call('POST', '/todos', { title: 'a' });
++    await call('POST', '/todos', { title: 'b' });
++    expect((await call('PATCH', '/todos', { ids: [1, 42], done: true })).status).toBe(404);
++    expect((await call('GET', '/todos/1')).body.done).toBe(false);
++    const updated = await call('PATCH', '/todos', { ids: [1, 2], done: true });
++    expect(updated.body.items.map((t) => t.done)).toEqual([true, true]);
++  });
++
+   it('deletes a todo', async () => {
+     const { body } = await call('POST', '/todos', { title: 'a' });
+     expect((await call('DELETE', `/todos/${body.id}`)).status).toBe(204);

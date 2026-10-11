@@ -1,0 +1,36 @@
+diff --git a/src/query.js b/src/query.js
+index 164f335..a969942 100644
+--- a/src/query.js
++++ b/src/query.js
+@@ -28,7 +28,8 @@ export function parseBoolParam(searchParams, name) {
+ export function pageParams(searchParams) {
+   return {
+     page: parseIntParam(searchParams, 'page', { fallback: 1, min: 1 }),
+-    pageSize: parseIntParam(searchParams, 'pageSize', { fallback: DEFAULT_PAGE_SIZE, min: 1, max: MAX_PAGE_SIZE }),
++    // Asking for more than a page holds gets a full page, not an error.
++    pageSize: Math.min(parseIntParam(searchParams, 'pageSize', { fallback: DEFAULT_PAGE_SIZE, min: 1 }), MAX_PAGE_SIZE),
+   };
+ }
+ 
+diff --git a/test/api.test.js b/test/api.test.js
+index a5116e8..bf99bdb 100644
+--- a/test/api.test.js
++++ b/test/api.test.js
+@@ -39,10 +39,16 @@ describe('todos API', () => {
+ 
+   it('rejects bad page parameters', async () => {
+     expect((await call('GET', '/todos?page=0')).status).toBe(400);
+-    expect((await call('GET', '/todos?pageSize=1000')).status).toBe(400);
++    expect((await call('GET', '/todos?pageSize=0')).status).toBe(400);
+     expect((await call('GET', '/todos?page=two')).status).toBe(400);
+   });
+ 
++  it('caps an over-large page size at the maximum', async () => {
++    const list = await call('GET', '/todos?pageSize=1000');
++    expect(list.status).toBe(200);
++    expect(list.body.pageSize).toBe(100);
++  });
++
+   it('marks a todo done', async () => {
+     const { body } = await call('POST', '/todos', { title: 'a' });
+     const updated = await call('PATCH', `/todos/${body.id}`, { done: true });

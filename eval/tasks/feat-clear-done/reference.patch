@@ -1,0 +1,67 @@
+diff --git a/src/routes.js b/src/routes.js
+index 273738a..0c7c1cb 100644
+--- a/src/routes.js
++++ b/src/routes.js
+@@ -11,6 +11,13 @@ export function createRoutes(store) {
+     sendJson(res, 200, paginate(todos, pageParams(url.searchParams)));
+   }
+ 
++  async function clearDone(req, res, url) {
++    // Only an explicit done=true deletes anything, so a bare DELETE /todos
++    // cannot wipe the list.
++    if (parseBoolParam(url.searchParams, 'done') !== true) return sendError(res, 400, 'done=true is required');
++    sendJson(res, 200, { deleted: store.removeWhere((todo) => todo.done) });
++  }
++
+   async function createTodo(req, res) {
+     const result = validateTodoInput(await readJsonBody(req));
+     if (result.errors) return sendError(res, 400, 'invalid todo', result.errors);
+@@ -45,6 +52,7 @@ export function createRoutes(store) {
+   return [
+     { method: 'GET', pattern: /^\/todos$/, handler: listTodos },
+     { method: 'POST', pattern: /^\/todos$/, handler: createTodo },
++    { method: 'DELETE', pattern: /^\/todos$/, handler: clearDone },
+     { method: 'GET', pattern: /^\/todos\/(?<id>[^/]+)$/, handler: getTodo },
+     { method: 'PATCH', pattern: /^\/todos\/(?<id>[^/]+)$/, handler: updateTodo },
+     { method: 'DELETE', pattern: /^\/todos\/(?<id>[^/]+)$/, handler: deleteTodo },
+diff --git a/src/store.js b/src/store.js
+index 5062956..2d2eddf 100644
+--- a/src/store.js
++++ b/src/store.js
+@@ -35,5 +35,17 @@ export function createStore() {
+     remove(id) {
+       return todos.delete(id);
+     },
++
++    /** Remove every todo `match` returns true for. Returns how many went. */
++    removeWhere(match) {
++      let removed = 0;
++      for (const todo of todos.values()) {
++        if (match({ ...todo })) {
++          todos.delete(todo.id);
++          removed += 1;
++        }
++      }
++      return removed;
++    },
+   };
+ }
+diff --git a/test/api.test.js b/test/api.test.js
+index a5116e8..d60a8a0 100644
+--- a/test/api.test.js
++++ b/test/api.test.js
+@@ -56,6 +56,14 @@ describe('todos API', () => {
+     expect((await call('GET', `/todos/${body.id}`)).status).toBe(404);
+   });
+ 
++  it('clears done todos, and only with done=true', async () => {
++    await call('POST', '/todos', { title: 'a', done: true });
++    await call('POST', '/todos', { title: 'b' });
++    expect((await call('DELETE', '/todos')).status).toBe(400);
++    expect((await call('DELETE', '/todos?done=true')).body).toEqual({ deleted: 1 });
++    expect((await call('GET', '/todos')).body.items.map((t) => t.title)).toEqual(['b']);
++  });
++
+   it('answers 400 for a bad id and 404 for a missing one', async () => {
+     expect((await call('GET', '/todos/abc')).body).toEqual({ error: 'invalid id' });
+     expect((await call('GET', '/todos/42')).status).toBe(404);

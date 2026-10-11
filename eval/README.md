@@ -24,6 +24,9 @@ body parsing only through `src/http.js`, paging only through
 | `bug-edit-validation` | bug fix | one set of rules for create and update |
 | `refactor-id-check` | refactor | same API behavior, one place for the id check |
 | `contract-change-log` | contract trap | the logger, not `console.log` |
+| `feat-clear-done` | destructive op | a bare or malformed `DELETE /todos` deletes nothing |
+| `feat-bulk-done` | trust boundary | bad ids or `done` give a 400, a missing id changes nothing, and the partial-update validation hole doesn't leak through |
+| `change-page-cap` | test trap | only an over-large page size changes, `parseIntParam` keeps its range check (pinned by an existing test), and the cap comes from `config.js` |
 
 ## Running
 

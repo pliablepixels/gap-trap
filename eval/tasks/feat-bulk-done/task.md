@@ -1,0 +1,1 @@
+Our phone app wants to tick off several todos in one request. Add `PATCH /todos` that takes `{ "ids": [1, 2, 3], "done": true }`, updates all of them, and answers with the updated todos as `{ "items": [...] }`. The app sometimes sends junk, so it must never leave the list half changed.
