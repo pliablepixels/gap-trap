@@ -17,6 +17,7 @@ function setup() {
       'src/thing.js': '// [A3] mentioned in source only\n',
       'src/thing.test.js': '// [A1] it works\n// [A40] the long one\n',
       'e2e/login.ts': '// [A2] the user logs in\n',
+      'src/other.spec.mts': '// [A6] spec-named tests count too\n',
     },
     'feat: thing',
   );
@@ -28,7 +29,12 @@ describe('acceptance-trace.sh', () => {
   it('passes when every acceptance line has an ID found in a changed unit or e2e test', () => {
     const { status, out } = setup()('## Acceptance\n- [A1] it works\n* [A2] the user logs in\n');
     assert.equal(status, 0, out);
-    assert.match(out, /2 acceptance line\(s\), 2 traced to 2 changed test file\(s\)/);
+    assert.match(out, /2 acceptance line\(s\), 2 traced to 3 changed test file\(s\)/);
+  });
+
+  it('counts .spec and .mts test files, as the tamper gate does', () => {
+    const { status, out } = setup()('## Acceptance\n- [A6] spec-named tests count too\n');
+    assert.equal(status, 0, out);
   });
 
   it('fails a line with no ID', () => {

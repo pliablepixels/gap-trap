@@ -21,12 +21,12 @@ set -u
 # ---- config ---------------------------------------------------------------
 APP_DIR=${GT_APP_DIR:-.}                            # ADAPT: where the test command runs
 # ADAPT: which changed paths are unit tests. Keep it the same as proven-red.sh.
-UNIT_TEST_RE=${GT_UNIT_TEST_RE:-'(_test\.go|_test\.py|/test_[^/]+\.py|\.test\.[jt]sx?|_spec\.rb|Test\.java|Tests?\.cs|_test\.rs)$'}
+UNIT_TEST_RE=${GT_UNIT_TEST_RE:-'(_test\.go|_test\.py|/test_[^/]+\.py|\.(test|spec)\.[cm]?[jt]sx?|_spec\.rb|Test\.java|Tests?\.cs|_test\.rs)$'}
 RUNS=${GT_FLAKE_RUNS:-5}
 # ADAPT: run one test file. Go tests run by package, so map the file to its dir.
 run_tests() {   # $1 = one changed unit test path relative to APP_DIR
-  go test -count=1 "$(dirname "./$1")"
-  # npx vitest run "$1"
+  go test -count=1 -shuffle=on "$(dirname "./$1")"
+  # npx vitest run --sequence.shuffle "$1"
   # python -m pytest "$1"
   # cargo test            # rust: cannot select by file; runs all
 }

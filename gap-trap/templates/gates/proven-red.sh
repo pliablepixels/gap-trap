@@ -30,7 +30,7 @@ APP_DIR=${GT_APP_DIR:-.}                            # ADAPT: where the test comm
 # tests that need a live server, so they skip with a warning), test support
 # (travels along, never excuses a missing test), gate files (proven red by
 # scratch violation), non-code (never a behavior change).
-UNIT_TEST_RE=${GT_UNIT_TEST_RE:-'(_test\.go|_test\.py|/test_[^/]+\.py|\.test\.[jt]sx?|_spec\.rb|Test\.java|Tests?\.cs|_test\.rs)$'}
+UNIT_TEST_RE=${GT_UNIT_TEST_RE:-'(_test\.go|_test\.py|/test_[^/]+\.py|\.(test|spec)\.[cm]?[jt]sx?|_spec\.rb|Test\.java|Tests?\.cs|_test\.rs)$'}
 E2E_TEST_RE=${GT_E2E_TEST_RE:-'(^|/)(e2e|steps|features)/'}
 TEST_SUPPORT_RE=${GT_TEST_SUPPORT_RE:-'(^|/)(tests?|__tests__|spec|testdata|fixtures)/|conftest\.py$|/setup\.(ts|js)$'}
 GATE_FILE_RE=${GT_GATE_FILE_RE:-'^scripts/|instruction.gate|proven-red|ratchet'}
