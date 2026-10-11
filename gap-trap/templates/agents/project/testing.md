@@ -22,6 +22,10 @@ Read before tests, UI work, or platform checks.
   user-visible behavior gets an end-to-end scenario plus units for the
   logic beneath. End-to-end asserts the journey, units the edge cases;
   never the same assertion in both.
+- Parsers, serializers, and anything with a round trip or an invariant
+  get a property-based test (fast-check, Hypothesis, proptest, Go's
+  testing/quick): generated inputs find the edge cases a hand-picked
+  example skips.
 - No fixed sleeps. Use auto-retrying assertions.
 - New interactive UI needs a stable test id. Repeated elements suffix the
   entity id; variants suffix kind or role.

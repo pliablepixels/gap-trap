@@ -231,8 +231,16 @@ file that still exists. With `GT_GATE_CHANGE_APPROVED=1` each finding is
 a warning and it exits 0. CI sets that only from a
 `gate-change-approved` label; the protection is `CODEOWNERS` on the same
 paths with code-owner review required in branch protection, so an agent
-cannot approve its own gate change. Setup writes the `CODEOWNERS` lines
-with the maintainer's login.
+cannot approve its own gate change. The CI job honours the label only
+when the last person to apply it is in the `GT_APPROVERS` repo variable,
+because any token with triage access, an agent's included, can add a
+label. Protected paths also cover the runner, lint, and type-check
+configs and `package.json`: emptying a lint config or pointing the runner
+at no tests turns every gate green without touching a gate file. Added
+assertions that prove only existence or truthiness (`toBeDefined()`,
+`assertIsNotNone`, a bare `assert x`) are findings too, since swapping
+`toBe(5)` for `toBeDefined()` keeps the assertion count. Setup writes the
+`CODEOWNERS` lines and `GT_APPROVERS` with the maintainer's login.
 
 Reference: `templates/gates/tamper-gate.sh`.
 
@@ -301,14 +309,19 @@ CodeQL default setup (`gh api -X PATCH repos/{owner}/{repo}` with
 `security_and_analysis`, and `repos/{owner}/{repo}/code-scanning/default-setup`)
 when the user's plan allows it, and says when it does not. Both run
 without a workflow file. Elsewhere, add a gitleaks job and a semgrep job
-whose finding count goes into the ratchet.
+whose finding count goes into the ratchet. Known-vulnerable dependencies
+go into the ratchet as a count from `osv-scanner` (any stack) or the
+package manager's audit (`npm audit --json`, `pip-audit -f json`,
+`govulncheck -json`), so a PR cannot add one.
 
 ## Combined gate command and hooks
 
 Add one command that runs the unit tests, the build or type check, the
 blocking lints, the instruction gate, and the ratchet, so P3 has a name
 to cite: `npm run gates` on Node, a `gates` target in a `Makefile`
-everywhere else (Python, Go, Rust, Java all read a Makefile). Cost it:
+everywhere else (Python, Go, Rust, Java all read a Makefile). Add a
+second, `gates:fast` (or `make gates-fast`), with only the instruction
+gate and the ratchet; the stop gate runs it after the related tests. Cost it:
 the origin repo's runs in about a minute locally.
 
 Pre-commit: Node repos use husky; every other stack gets a versioned

@@ -11,6 +11,8 @@
 # GITHUB_TOKEN does not start CI and the fixed commit would never be checked;
 # "Allow auto-merge" on in the repo settings, which the merge job checks
 # because `gh pr merge --auto` falls back to an immediate merge without it.
+# Make `review` a required check, or a FAIL verdict only cancels auto-merge
+# and a person can still merge past it.
 # ADAPT: the CI workflow name in `workflows:`, GT_HUMAN_PATHS, the model.
 name: Agent loop
 
