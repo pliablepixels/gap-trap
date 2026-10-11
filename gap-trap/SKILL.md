@@ -1,6 +1,6 @@
 ---
 name: gap-trap
-description: Use when asked to set up, install, or refine an agent quality framework in a repository (rules with gates, architecture contracts, proven-red tests, ratchets, playbooks), or when the user says "gap-trap", "gap-trap setup", "gap-trap refine", "gate the rules", or "make the agents' code match the rules".
+description: Use when asked to set up, install, or refine an agent quality framework in a repository (rules with gates, architecture contracts, proven-red tests, ratchets, playbooks), to build a feature or fix from a stated intent through those gates to a merged PR, or when the user says "gap-trap", "gap-trap setup", "gap-trap build", "gap-trap refine", "gate the rules", or "make the agents' code match the rules".
 ---
 
 # gap-trap
@@ -11,9 +11,10 @@ push, or a CI run when the rule breaks. A rule a script could check but
 that names no gate is a defect. The framework is the one described in
 `reference/framework.md`; read it before either mode.
 
-Two modes: `setup` builds the framework in a repo that has none.
-`refine` audits a repo that has it and proposes the next rules and gates
-from what broke. Bare `gap-trap` with no keyword means `setup` when the
+Three modes: `setup` builds the framework in a repo that has none.
+`build "<intent>"` takes what the user wants to a merged PR through the
+gates. `refine` audits a repo that has it and proposes the next rules and
+gates from what broke. Bare `gap-trap` with no keyword means `setup` when the
 repo has no `AGENTS.project.md`, otherwise `refine`. A hand-written
 `AGENTS.md` or `CLAUDE.md` on its own is input to setup, not a sign the
 framework exists.
@@ -95,12 +96,21 @@ Do not dispatch stronger subagents from a weaker orchestrator, start
    diff.
 5. **Write the gates** from `reference/gates.md`, in the repo's own test
    runner and CI provider: the instruction gate, proven red, the PR body
-   check, the ratchet (always, seeded with the counters the repo
+   check, the acceptance trace, the dependency gate, the tamper gate with
+   `CODEOWNERS` lines for its protected paths (the maintainer's login from
+   `gh api user --jq .login`), the flake check, the stop gate wired
+   through `templates/claude-settings.json` into `.claude/settings.json`
+   (merged into an existing file, never replacing it), the ratchet (always, seeded with the counters the repo
    supports: files over the C2 length, lint problems per rule when a
    linter runs, each contract Never clause that has violations today),
    and the mutation smoke when discovery named a risky module (auth, a
    parser, the API client); otherwise refine adds it after the first
-   fix chain. The stack table there picks the reference: native ports
+   fix chain. When discovery found a way to run the app, write
+   `agents/project/runtime.md` and the `up|url|logs|down` script it names;
+   otherwise leave it out and list it in the report. On GitHub, add
+   `templates/gates/agent-loop.yml` and turn on secret scanning and CodeQL
+   default setup (gates.md, Security scanning), and list the secrets and
+   repo settings the loop needs. The stack table there picks the reference: native ports
    for Node and Python, shell references that need only git, grep, and
    awk for every other language. Set the instruction gate's word budget
    at the current count plus half, rounded up to the next 500.
@@ -111,7 +121,8 @@ Do not dispatch stronger subagents from a weaker orchestrator, start
    red, mutation smoke, PR body check); the combined gate command and
    the pre-commit hook; CI last. One commit holding the whole framework
    hides which gate was proven red against what, and leaves nothing to
-   revert on its own. Do not push unless asked.
+   revert on its own. The stop gate, the harness settings, and the agent
+   loop are one commit each, after the gates they run. Do not push unless asked.
 7. **Report** what was written, the instruction word count against the
    budget, which contracts say `Gate: review` and why, whether this run
    installed slop-mop and so it applies from the next session, any
@@ -136,6 +147,16 @@ Instruction files are read by agents. Write them as terse statements
 with IDs and gate names. Human-voice prose belongs in the repo's docs,
 not in `AGENTS*.md` or `agents/`.
 
+## build
+
+Follow `reference/build.md`. It needs the framework in place; without
+`AGENTS.project.md`, offer `setup` and stop. The user states the intent;
+the run writes acceptance lines with IDs, asks one round of questions
+only where an answer changes an acceptance line or touches a contract,
+then goes test first through the gates, two reviews, and the agent loop
+to a merge or a `needs-human` label. It never edits a gate, a baseline,
+or an instruction file to get green; it stops and reports instead.
+
 ## refine
 
 Follow `reference/refine.md`. It audits rules without gates, contract
@@ -154,3 +175,5 @@ adds gates.
 | Vendoring slop-mop into the repo | It installs per agent from its repo; the project rule requires it |
 | Instruction prose polished for people | Agents read it. Statement, one-clause why, gate name |
 | Skipping the model gate because the repo is small | Discovery quality is the deliverable; the gate is first for a reason |
+| A build run that edits a gate or baseline to get green | Stop and report; the tamper gate fails it anyway |
+| Acceptance lines rewritten to match the code | A wrong line goes back to the user; the code moves, the line does not |

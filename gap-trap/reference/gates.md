@@ -9,8 +9,9 @@ Each gate below has a spec and reference implementations under
 | Python (pytest) | `instruction_gate_test.py` | `proven-red.sh` with `python -m pytest "$@"` | `ratchet.sh` |
 | Go, Rust, Java, Ruby, .NET, PHP, Swift, C++, anything else | `instruction-gate.sh` as a CI step and pre-commit hook, or a port into the runner | `proven-red.sh` with the runner in `run_tests` | `ratchet.sh` |
 
-The `.sh` references need only git, grep, awk, and the repo's test
-command, and were run against a Go repo and the origin TypeScript repo.
+The stop, tamper, dependency, acceptance-trace, flake, and mutation
+gates are shell on every stack. The `.sh` references need only git,
+grep, awk, and the repo's test command, and were run against a Go repo and the origin TypeScript repo.
 `github-ci.yml` is written for Node; on another stack replace the
 setup-node and `npm` steps with the toolchain's (`actions/setup-go`,
 `actions/setup-python`, `dtolnay/rust-toolchain`) and call the `.sh`
@@ -179,12 +180,126 @@ the toolchain setup step change.
 
 Spec: a list of `{file, from, to, tests}`; for each, replace `from` with
 `to`, run `tests`, require failure, restore the file whether or not the
-run failed. Start with three or four risky modules (auth, the API
+run failed. A `from` that no longer occurs in its file is a stale target
+and exits 2. Start with three or four risky modules (auth, the API
 client, a parser). Runs in CI, about two seconds per target.
 
-Reference: the pattern is short enough to write from the spec in any
-language (`sed -i` the mutation, run the tests, `git checkout` the file
-in a trap); see `app/scripts/mutation-smoke.mjs` in zmNinjaNg for one.
+Reference: `templates/gates/mutation-smoke.sh`, targets one per line in
+`.mutation-targets` as `file|from|to|test command`.
+
+The smoke checks chosen spots. For a full pass over what a PR changed,
+point the stack's mutation tool at the changed files and hold the
+survivor count in the ratchet: StrykerJS with `--mutate` set to the
+changed files, mutmut or cosmic-ray on the changed Python modules,
+`cargo mutants --in-diff`, go-mutesting or gremlins on the changed
+packages. It costs minutes per PR, so it goes in CI only, and only once
+the smoke has run clean for a while.
+
+## Stop gate
+
+Spec: a Claude Code `Stop` hook. When the agent ends its turn with
+changes (versus HEAD, untracked, or commits ahead of upstream), run the
+gates covering those paths: related tests, the instruction gate, the
+ratchet. Red, or could not run: exit 2 with the tail of the output on
+stderr, which the harness hands back to the agent as the reason to
+continue. After `GT_STOP_MAX` (default 3) blocks in a row it lets the
+turn end and says the gates are still red, so a gate nobody can fix
+does not loop; a green run resets the count. `claude -p` runs it too
+unless started with `--bare`.
+
+Keep the covering set under about a minute: tests related to the
+changed files (`vitest related --run`, `pytest --testmon`, the changed
+Go packages), not the full suite. The full suite runs before push (P3)
+and in CI.
+
+Reference: `templates/gates/stop-gate.sh`, wired by
+`templates/claude-settings.json` into `.claude/settings.json`. Codex has
+the same `Stop` event (exit 2 blocks, stderr becomes the continuation
+prompt) in `.codex/hooks.json` or a `[hooks]` table in `config.toml`;
+repo hooks run only after the user trusts the project's `.codex/` layer
+and the hook (`/hooks`), so say so in the report.
+
+## Tamper gate
+
+Spec: for a range, fail when it changes a protected path (gate scripts,
+baselines, CI workflows, the instruction files, the harness settings,
+`CODEOWNERS`), deletes or renames away a test file, adds a skip or focus
+marker in a test, or removes more assertion lines than it adds in a test
+file that still exists. With `GT_GATE_CHANGE_APPROVED=1` each finding is
+a warning and it exits 0. CI sets that only from a
+`gate-change-approved` label; the protection is `CODEOWNERS` on the same
+paths with code-owner review required in branch protection, so an agent
+cannot approve its own gate change. Setup writes the `CODEOWNERS` lines
+with the maintainer's login.
+
+Reference: `templates/gates/tamper-gate.sh`.
+
+## Dependency gate
+
+Spec: for a range, when a dependency manifest gains a line, require a
+`## Dependencies` section with content in the PR body, or a
+`Dependency:` trailer on a commit in the range. Lockfile-only changes
+pass. The gate for C1.
+
+Reference: `templates/gates/dependency-gate.sh`.
+
+## Acceptance trace
+
+Spec: every list line under `## Acceptance` in the PR body carries an
+ID (`[A1]`), IDs are unique, and each ID appears in a unit or end-to-end
+test file the range adds or changes. A line with `no-test: <reason>`
+passes with a warning, for behavior an existing gate already covers
+(P2). The gate for P1's acceptance lines.
+
+Reference: `templates/gates/acceptance-trace.sh`.
+
+## Flake check
+
+Spec: run each unit test file the range adds or changes `GT_FLAKE_RUNS`
+times (default 5) at head, in shuffled order where the runner can, and
+fail on any red run. Proven red judges a test once on the old code; this
+judges it several times on the new code.
+
+Reference: `templates/gates/flake-check.sh`.
+
+## Agent loop
+
+Spec: three CI jobs for PRs that agents open. Review runs the Standards
+and Spec reviews in two fresh contexts and fails on a FAIL verdict, so
+it can be required. Fix answers a red CI run on the PR's branch, at most
+three times (counted by `Autofix-Attempt:` trailers), under the same
+limits as a person: no gate, baseline, or test edits. Merge queues
+`gh pr merge --auto` when the change is low risk (review PASS, tamper
+gate clean, no new dependency, no path in `GT_HUMAN_PATHS`) and labels
+everything else `needs-human`. The merge job checks `allow_auto_merge`
+first, because `--auto` with it off merges at once.
+
+Reference: `templates/gates/agent-loop.yml` (GitHub Actions,
+`anthropics/claude-code-action@v1`). It needs `ANTHROPIC_API_KEY` and a
+push token (`GT_PUSH_TOKEN`): a push made with `GITHUB_TOKEN` starts no
+CI run, so the fix would never be checked. The fix job's `workflow_run`
+trigger is not covered by the action's docs; prove it once on a
+throwaway PR with a deliberate red before relying on it (M2).
+
+## Architecture gates
+
+A grep gate settles a Never clause that names a token. It misses a layer
+crossing (the UI importing the database module) and an aliased bypass
+(`const f = fetch`). Where a contract's Never clause is about who may
+import whom, gate it with the stack's import-graph tool instead of
+`Gate: review`: dependency-cruiser (JS/TS), import-linter (Python),
+ArchUnit (Java/Kotlin), depguard in golangci-lint (Go), cargo-deny bans
+or crate visibility (Rust). Clean today: a blocking rule. Violations
+today: the tool's violation count goes into the ratchet.
+
+## Security scanning
+
+On GitHub, setup turns on secret scanning with push protection and
+CodeQL default setup (`gh api -X PATCH repos/{owner}/{repo}` with
+`security_and_analysis`, and `repos/{owner}/{repo}/code-scanning/default-setup`)
+when the user's plan allows it, and says when it does not. Both run
+without a workflow file. Elsewhere, add a gitleaks job and a semgrep job
+whose finding count goes into the ratchet.
 
 ## Combined gate command and hooks
 

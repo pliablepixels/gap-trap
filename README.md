@@ -33,6 +33,8 @@ It sets up four things:
 | **Proven red** | A CI job that runs every new test against the old code and fails when the test passes there. A test that cannot fail proves nothing. |
 | **Ratchets** | Counts of known problems, such as the lint backlog or files over 400 lines. They may go down, never up. |
 | **Playbooks** | The facts the project learned the hard way, written down so the next session does not learn them again. |
+| **Stop gate** | A harness hook that runs the gates covering the change when the agent tries to end its turn, and sends it back to work while one is red. |
+| **Tamper gate** | Fails a change that edits gates, baselines, or instruction files, deletes or skips tests, or drops assertions, unless a code owner approves. Without it an agent can make any other gate pass by weakening it. |
 
 It also installs [slop-mop](https://github.com/pliablepixels/slop-mop),
 a sibling skill, so the agent's docs, commit messages, and PR bodies read
@@ -103,6 +105,20 @@ commands), asks about anything it could not settle, then writes the
 files, proves each gate red, and commits. It does not push. At the end
 it asks whether to check the repo against the new framework. On yes, it
 lists the existing violations by contract and rule and changes nothing.
+
+To have an agent build something end to end:
+
+```
+/gap-trap build "let users export their saved searches as CSV"
+```
+
+It turns the request into acceptance lines with IDs, asks one round of
+questions only where the answer changes what gets built, writes a
+failing test per line, implements, runs every gate, and gets two
+reviews in separate contexts. On GitHub the agent loop in CI then
+reviews the PR again, fixes red runs up to three times, and auto-merges
+only low-risk changes. Anything touching gates, dependencies, or paths
+you mark as human-only gets a `needs-human` label instead.
 
 Later, after the first incidents or about once a month:
 

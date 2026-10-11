@@ -18,9 +18,10 @@ tier; docs reference IDs, never copied text.
 ## Invariants (never simplified away)
 
 - I1. Validate at trust boundaries: server responses, user input, IPC.
-  Malformed input is routine, not rare.
+  Malformed input is routine, not rare. Gate: review; a contract's Never
+  line and grep gate where one path owns the boundary.
 - I2. Destructive operations need error handling and a recovery path. Lost
-  user data cannot be patched later.
+  user data cannot be patched later. Gate: review.
 - I3. Security and accessibility are never traded for simplicity or speed.
   Gate: blocking accessibility and correctness lints.
 
@@ -32,6 +33,8 @@ tier; docs reference IDs, never copied text.
   only after the user confirms. If instructed to push directly to the default branch,
   do so and verify the issue timeline. Typo-level fixes and doc
   corrections with no behavior change need no issue.
+  Each acceptance line carries an ID that a test in the PR names. Gate:
+  the pr-acceptance CI job and the acceptance-trace gate.
 - P2. Test first: a failing test precedes the implementation of every
   feature and bugfix. A test that has never failed does not demonstrate it
   can catch the bug. Changes an existing gate already covers fully rely on
@@ -40,6 +43,9 @@ tier; docs reference IDs, never copied text.
   says whether the red was an assertion or only a missing symbol.
 - P3. Run the gates covering the change before every commit; run the full
   suite before push or PR. Never commit after a failed or unrun gate.
+  Gate: the stop hook runs the covering gates when an agent ends its
+  turn, and blocks the stop while one is red; pre-commit and CI repeat
+  them.
 - P4. Read failures and fix the cause. Never blindly retry.
 - P5. One logical change per conventional commit.
 - P6. Verification runs direct commands. Tooling that transforms output,
@@ -47,7 +53,10 @@ tier; docs reference IDs, never copied text.
   validated once against raw output.
 - P7. Finish the requested behavior. Materially different UX options need
   approval before choosing.
-- P8. Never merge the default branch without approval.
+- P8. Never merge to the default branch without approval, except the
+  agent loop's auto-merge of a low-risk PR: review PASS, tamper gate
+  clean, no new dependency, no human-only path. Gate: branch protection
+  with required checks and code-owner review.
 - P10. Docs move with behavior: user docs for changed behavior, developer
   docs and call flows for new APIs, components, hooks, and utilities. All
   prose reads like a developer explaining to a colleague: no marketing
@@ -57,7 +66,8 @@ tier; docs reference IDs, never copied text.
 
 - C1. Reuse ladder: existing codebase helper, then stdlib, then platform
   feature, then installed dependency, then new code. A new dependency is a
-  last resort.
+  last resort. Gate: the dependency gate fails a manifest that gains
+  lines with no stated reason.
 - C2. Keep files under 400 lines of code. No dead code, commented-out
   replacements, or speculative abstractions. Gate: the lint ratchet holds
   the count of over-long files.
@@ -66,8 +76,9 @@ tier; docs reference IDs, never copied text.
   modules.
 - C5. New modules live in domain folders.
 - C6. Test assertions must be able to fail: assert fetched values or
-  user-visible outcomes, never element existence or child count. Gate: the
-  quality ratchet.
+  user-visible outcomes, never element existence or child count. Never
+  delete, skip, or weaken a test to get green. Gate: the quality ratchet,
+  the tamper gate, and the mutation smoke.
 - C7. The lint ratchet baseline shrinks or holds, never grows. Raising a
   number by hand needs a reason in the commit message.
 

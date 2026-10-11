@@ -53,6 +53,7 @@ Read each listed playbook before work in that area.
 | Naming, briefs, docs, proposing work | `agents/project/glossary.md`, `agents/project/out-of-scope.md` |
 | Tests, UI, or platform checks | `agents/project/testing.md` |
 | Developer or user documentation | `agents/project/documentation.md` |
+| Running the app, checking behavior, end-to-end | `agents/project/runtime.md` |
 | {{DOMAIN}} APIs and quirks | `agents/project/domain-context.md` |
 
 Portable playbooks live in `agents/generic/`; project ones in

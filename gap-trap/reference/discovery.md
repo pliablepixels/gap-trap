@@ -46,6 +46,20 @@ Record, with the file that proves each:
   compressed house style, because setup names it in the report and the
   prose this run writes will otherwise follow it.
 - Docs: user docs, developer docs, ADRs, and where they live.
+- How to run the app: a dev server, docker compose, a seed script. Run
+  it once. Record the command, the port, where logs go, and whether two
+  copies can run side by side (port and data directory configurable).
+  This is what `agents/project/runtime.md` and its `up` script build on.
+- Related-test command for the stop gate: `vitest related`, `jest
+  --findRelatedTests`, `pytest --testmon` (installed?), Go packages of
+  the changed files. Time one run; the stop gate's set should stay
+  under about a minute.
+- Import-graph tool for the stack already installed (dependency-cruiser,
+  import-linter, ArchUnit, golangci-lint depguard). A contract about who
+  may import whom uses it instead of `Gate: review`.
+- GitHub plan features: whether secret scanning and CodeQL default setup
+  can be turned on (`gh api repos/{owner}/{repo} --jq
+  .security_and_analysis`).
 
 ## 2. History probes
 

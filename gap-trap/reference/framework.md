@@ -59,6 +59,16 @@ A gate fails a commit, a push, or a CI run. Kinds, cheapest first:
   existing tests can fail.
 - **PR body check**: the body quotes the issue's acceptance lines; a
   `feat` PR names its spec or says why it has none.
+- **Acceptance trace**: each acceptance line's ID appears in a test the
+  PR adds or changes.
+- **Tamper gate**: no edits to gates, baselines, or instruction files,
+  no deleted or skipped tests, no dropped assertions, without code-owner
+  approval. It keeps the other gates from being argued away.
+- **Dependency gate**: a manifest change needs a stated reason (C1).
+- **Flake check**: each changed test runs five times green at head.
+- **Stop gate**: a harness hook that blocks the agent from ending its
+  turn while the covering gates are red. The only gate inside the loop
+  rather than after it.
 
 Rule M2: read what a gate measured, not only its exit code. A job that
 skips itself is green.
@@ -97,6 +107,15 @@ the load-order line at the top of `AGENTS.md`; keep that line.
 Detail goes to playbooks, which load only for work in their area.
 Instruction-following degrades with rule count, so every addition
 answers: could a script check this instead?
+
+## Build loop
+
+`gap-trap build "<intent>"` (`reference/build.md`) chains the pieces:
+intent to ID'd acceptance lines, one question round, tests first, the
+stop gate during work, local gates, two reviews, then CI's agent loop
+(`templates/gates/agent-loop.yml`) reviews, fixes red runs up to three
+times, and auto-merges only low-risk PRs. Anything else lands on a
+person with the evidence attached.
 
 ## Review
 
