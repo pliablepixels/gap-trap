@@ -197,8 +197,10 @@ the smoke has run clean for a while.
 
 ## Stop gate
 
-Spec: a Claude Code `Stop` hook. When the agent ends its turn with
-changes (versus HEAD, untracked, or commits ahead of upstream), run the
+Spec: a Claude Code `Stop` and `SubagentStop` hook (subagents fire only
+the second). When an agent ends its turn with changes (versus HEAD,
+untracked, or commits ahead of upstream, or of the default branch when
+there is no upstream yet), run the
 gates covering those paths: related tests, the instruction gate, the
 ratchet. Red, or could not run: exit 2 with the tail of the output on
 stderr, which the harness hands back to the agent as the reason to

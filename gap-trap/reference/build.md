@@ -47,7 +47,9 @@ write it to `<scratch>/issue.md`.
 
 ## 2. Branch and plan
 
-Make a worktree on a branch named after the issue. Split the work into
+Make a worktree on a branch named `gt/<issue number>-<slug>`; the
+agent loop's fix job acts only on `gt/` branches, so it never pushes to a
+person's branch. Split the work into
 tasks only when it spans contracts or more than a few files; each task
 names the acceptance IDs it carries. Long runs keep the ledger the
 workflow playbook describes.
@@ -65,8 +67,9 @@ point to judge them against.
 ## 4. Implement
 
 Dispatch per the workflow playbook. The stop gate blocks any agent from
-ending its turn over a red gate, so a subagent report of "done" means
-its gates ran green. Contracts are the only path; a change that needs a
+ending its turn over a red gate (`Stop` for the main agent,
+`SubagentStop` for subagents), so a report of "done" means its gates ran
+green, or that it was blocked three times and says so. Contracts are the only path; a change that needs a
 bypass stops and asks, it does not bypass.
 
 ## 5. Local gates

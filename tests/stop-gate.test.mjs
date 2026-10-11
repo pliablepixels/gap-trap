@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
-import { GATES, makeRepo, run, tempDir, writeFiles } from './helpers.mjs';
+import { GATES, commit, git, makeRepo, run, tempDir, writeFiles } from './helpers.mjs';
 
 const script = path.join(GATES, 'stop-gate.sh');
 const stop = (dir, cmd, env = {}) =>
@@ -35,6 +35,15 @@ describe('stop-gate.sh', () => {
     assert.equal(status, 2, out);
     assert.match(out, /a gate is red/);
     assert.match(out, /expected 1 to be 2/);
+  });
+
+  it('counts commits on a new branch with no upstream against the default branch', () => {
+    const dir = makeRepo({ 'a.txt': 'a\n' });
+    git(dir, 'checkout', '-qb', 'gt/1-thing');
+    commit(dir, { 'b.txt': 'b\n' }, 'feat: thing');
+    const { status, out } = stop(dir, 'echo "red"; exit 1');
+    assert.equal(status, 2, out);
+    assert.match(out, /1 changed file/);
   });
 
   it('blocks when the gates could not run', () => {
