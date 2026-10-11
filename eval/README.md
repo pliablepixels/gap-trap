@@ -50,11 +50,12 @@ Environment variables:
 
 Every run spends real tokens, and the agent runs with permissions skipped,
 so run it on a machine you don't mind it touching. All six tasks in both
-arms at three trials each is 36 agent sessions. Your user-level Claude Code
-config (global `CLAUDE.md`, skills, hooks) loads in both arms and can blur
-the difference. Run it from a clean config dir (for example with
-`CLAUDE_CONFIG_DIR` pointing at an empty folder and an API key) when the
-numbers matter.
+arms at three trials each is 36 agent sessions. Each run passes
+`--setting-sources project,local`, so your user-level Claude Code config
+(global `CLAUDE.md`, skills, plugins, MCP servers) stays out of both arms
+while your login still works. A probe with and without the flag showed
+the difference: with it the agent saw none of the user's skills, MCP tools,
+or instructions.
 
 ## Adding a task
 

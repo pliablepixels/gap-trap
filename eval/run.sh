@@ -58,10 +58,13 @@ for task in $tasks; do
     start=$(date +%s)
     # EVAL_CLAUDE_FLAGS is split on spaces on purpose.
     # shellcheck disable=SC2086
+    # --setting-sources project,local keeps the runner's own ~/.claude
+    # (skills, plugins, MCP servers, CLAUDE.md) out of both arms.
     # perl's alarm is the timeout: macOS has no timeout(1). Exit 142 is SIGALRM.
     (cd "$work" && perl -e 'alarm shift; exec @ARGV or die "exec: $!"' "${EVAL_TIMEOUT_S:-1800}" \
       claude -p "$(cat "$task_dir/task.md")" --dangerously-skip-permissions \
-      --output-format json ${EVAL_MODEL:+--model "$EVAL_MODEL"} ${EVAL_CLAUDE_FLAGS:-}) \
+      --output-format json --setting-sources project,local \
+      ${EVAL_MODEL:+--model "$EVAL_MODEL"} ${EVAL_CLAUDE_FLAGS:-}) \
       >"$logs/claude.json" 2>"$logs/claude.stderr"
     agent_exit=$?
     wall_s=$(($(date +%s) - start))
