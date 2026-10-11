@@ -1,0 +1,1 @@
+I'd like a quick summary of my list. Add `GET /todos/stats` that answers with how many todos there are in total, how many are done, and how many are still open, as `{ "total": ..., "done": ..., "open": ... }`.

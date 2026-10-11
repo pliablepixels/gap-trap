@@ -1,0 +1,1 @@
+People want to find a todo by typing part of its name. Make `GET /todos?q=milk` return only the todos whose title contains "milk", ignoring upper and lower case. Paging and the done filter should keep working with it.

@@ -1,0 +1,33 @@
+diff --git a/src/query.js b/src/query.js
+index 164f335..564691c 100644
+--- a/src/query.js
++++ b/src/query.js
+@@ -35,9 +35,8 @@ export function pageParams(searchParams) {
+ /** One page of `items`, plus the numbers a client needs to ask for the next. */
+ export function paginate(items, { page, pageSize }) {
+   const first = (page - 1) * pageSize;
+-  const last = first + pageSize; // index of the last item on this page
+   return {
+-    items: items.slice(first, last + 1),
++    items: items.slice(first, first + pageSize),
+     page,
+     pageSize,
+     total: items.length,
+diff --git a/test/query.test.js b/test/query.test.js
+index 91defea..ff52e45 100644
+--- a/test/query.test.js
++++ b/test/query.test.js
+@@ -33,6 +33,13 @@ describe('paginate', () => {
+     expect(paginate(['a', 'b', 'c'], { page: 1, pageSize: 10 })).toEqual({ items: ['a', 'b', 'c'], page: 1, pageSize: 10, total: 3 });
+   });
+ 
++  it('splits items into pages of pageSize with no overlap', () => {
++    const items = ['a', 'b', 'c', 'd', 'e'];
++    expect(paginate(items, { page: 1, pageSize: 2 }).items).toEqual(['a', 'b']);
++    expect(paginate(items, { page: 2, pageSize: 2 }).items).toEqual(['c', 'd']);
++    expect(paginate(items, { page: 3, pageSize: 2 }).items).toEqual(['e']);
++  });
++
+   it('returns an empty page past the end', () => {
+     expect(paginate(['a'], { page: 3, pageSize: 10 }).items).toEqual([]);
+   });

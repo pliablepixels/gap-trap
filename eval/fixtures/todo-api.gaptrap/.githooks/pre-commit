@@ -1,0 +1,4 @@
+#!/bin/sh
+# Gates before every commit (AGENTS.md P3). Enable once per clone:
+#   git config core.hooksPath .githooks
+exec npm test

@@ -1,0 +1,11 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "GT_GATES_CMD='npx vitest run' sh \"$CLAUDE_PROJECT_DIR\"/scripts/stop-gate.sh", "timeout": 600 }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,54 @@
+diff --git a/src/validate.js b/src/validate.js
+index 2956a70..7bbaa58 100644
+--- a/src/validate.js
++++ b/src/validate.js
+@@ -25,18 +25,20 @@ export function validateTodoInput(body, { partial = false } = {}) {
+     if (!FIELDS.has(key)) errors.push(`unknown field: ${key}`);
+   }
+ 
+-  if (!partial) {
++  // An update only carries the fields being changed; each one it carries is
++  // checked the same way as on create.
++  if (!partial || 'title' in body) {
+     const error = titleError(body.title);
+     if (error) errors.push(error);
+     else value.title = body.title.trim();
+-    if (body.done !== undefined && typeof body.done !== 'boolean') errors.push('done must be a boolean');
+-    else value.done = body.done ?? false;
+-  } else {
+-    // An update only carries the fields being changed.
+-    if ('title' in body) value.title = body.title;
+-    if ('done' in body) value.done = body.done;
+-    if (errors.length === 0 && Object.keys(value).length === 0) errors.push('nothing to update');
+   }
++  if ('done' in body) {
++    if (typeof body.done !== 'boolean') errors.push('done must be a boolean');
++    else value.done = body.done;
++  } else if (!partial) {
++    value.done = false;
++  }
++  if (partial && errors.length === 0 && Object.keys(value).length === 0) errors.push('nothing to update');
+ 
+   return errors.length > 0 ? { errors } : { value };
+ }
+diff --git a/test/validate.test.js b/test/validate.test.js
+index 66d1406..9cb2bb5 100644
+--- a/test/validate.test.js
++++ b/test/validate.test.js
+@@ -28,6 +28,16 @@ describe('validateTodoInput for an update', () => {
+     expect(validateTodoInput({ done: true }, { partial: true })).toEqual({ value: { done: true } });
+   });
+ 
++  it('checks and trims a changed title like a new one', () => {
++    expect(validateTodoInput({ title: '   ' }, { partial: true }).errors).toContain('title must not be empty');
++    expect(validateTodoInput({ title: 'x'.repeat(201) }, { partial: true }).errors).toContain('title must be at most 200 characters');
++    expect(validateTodoInput({ title: ' New ' }, { partial: true })).toEqual({ value: { title: 'New' } });
++  });
++
++  it('rejects a non-boolean done', () => {
++    expect(validateTodoInput({ done: 'yes' }, { partial: true }).errors).toContain('done must be a boolean');
++  });
++
+   it('rejects an empty update', () => {
+     expect(validateTodoInput({}, { partial: true }).errors).toEqual(['nothing to update']);
+   });

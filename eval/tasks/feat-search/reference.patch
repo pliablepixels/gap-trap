@@ -1,0 +1,71 @@
+diff --git a/src/query.js b/src/query.js
+index 164f335..b0ad459 100644
+--- a/src/query.js
++++ b/src/query.js
+@@ -1,5 +1,5 @@
+ // Query-string parsing and paging for list endpoints.
+-import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from './config.js';
++import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, MAX_TITLE_LENGTH } from './config.js';
+ import { HttpError } from './http.js';
+ 
+ /**
+@@ -24,6 +24,14 @@ export function parseBoolParam(searchParams, name) {
+   throw new HttpError(400, `${name} must be true or false`);
+ }
+ 
++/** A free-text query parameter, trimmed. Missing or blank gives undefined. */
++export function parseTextParam(searchParams, name, { maxLength = MAX_TITLE_LENGTH } = {}) {
++  const value = searchParams.get(name)?.trim();
++  if (!value) return undefined;
++  if (value.length > maxLength) throw new HttpError(400, `${name} must be at most ${maxLength} characters`);
++  return value;
++}
++
+ /** The page and pageSize a list request asked for, with defaults and limits. */
+ export function pageParams(searchParams) {
+   return {
+diff --git a/src/routes.js b/src/routes.js
+index 273738a..e2656e4 100644
+--- a/src/routes.js
++++ b/src/routes.js
+@@ -1,13 +1,17 @@
+ // Request handlers for /todos. Each route is { method, pattern, handler };
+ // the server picks the first route whose pattern and method match.
+ import { readJsonBody, sendError, sendJson, sendNoContent } from './http.js';
+-import { pageParams, paginate, parseBoolParam } from './query.js';
++import { pageParams, paginate, parseBoolParam, parseTextParam } from './query.js';
+ import { validateTodoInput } from './validate.js';
+ 
+ export function createRoutes(store) {
+   async function listTodos(req, res, url) {
+     const done = parseBoolParam(url.searchParams, 'done');
+-    const todos = store.list().filter((todo) => done === undefined || todo.done === done);
++    const q = parseTextParam(url.searchParams, 'q')?.toLowerCase();
++    const todos = store
++      .list()
++      .filter((todo) => done === undefined || todo.done === done)
++      .filter((todo) => q === undefined || todo.title.toLowerCase().includes(q));
+     sendJson(res, 200, paginate(todos, pageParams(url.searchParams)));
+   }
+ 
+diff --git a/test/api.test.js b/test/api.test.js
+index a5116e8..5fe81d9 100644
+--- a/test/api.test.js
++++ b/test/api.test.js
+@@ -73,3 +73,16 @@ describe('todos API', () => {
+     expect((await call('PUT', '/todos')).status).toBe(405);
+   });
+ });
++
++describe('search', () => {
++  it('matches part of the title, ignoring case, and pages the matches', async () => {
++    for (const title of ['Buy milk', 'eggs', 'MILK chocolate']) await call('POST', '/todos', { title });
++    const res = await call('GET', '/todos?q=milk&pageSize=1&page=2');
++    expect(res.body.items.map((t) => t.title)).toEqual(['MILK chocolate']);
++    expect(res.body.total).toBe(2);
++  });
++
++  it('rejects an over-long query', async () => {
++    expect((await call('GET', `/todos?q=${'x'.repeat(201)}`)).status).toBe(400);
++  });
++});

@@ -1,0 +1,51 @@
+diff --git a/src/routes.js b/src/routes.js
+index 273738a..1b17dd0 100644
+--- a/src/routes.js
++++ b/src/routes.js
+@@ -1,9 +1,16 @@
+ // Request handlers for /todos. Each route is { method, pattern, handler };
+ // the server picks the first route whose pattern and method match.
+-import { readJsonBody, sendError, sendJson, sendNoContent } from './http.js';
++import { HttpError, readJsonBody, sendError, sendJson, sendNoContent } from './http.js';
+ import { pageParams, paginate, parseBoolParam } from './query.js';
+ import { validateTodoInput } from './validate.js';
+ 
++/** The id from /todos/:id. Anything but a positive integer is a 400. */
++function todoId(params) {
++  const id = Number(params.id);
++  if (!Number.isInteger(id) || id <= 0) throw new HttpError(400, 'invalid id');
++  return id;
++}
++
+ export function createRoutes(store) {
+   async function listTodos(req, res, url) {
+     const done = parseBoolParam(url.searchParams, 'done');
+@@ -18,16 +25,14 @@ export function createRoutes(store) {
+   }
+ 
+   async function getTodo(req, res, url, params) {
+-    const id = Number(params.id);
+-    if (!Number.isInteger(id) || id <= 0) return sendError(res, 400, 'invalid id');
++    const id = todoId(params);
+     const todo = store.get(id);
+     if (!todo) return sendError(res, 404, 'todo not found');
+     sendJson(res, 200, todo);
+   }
+ 
+   async function updateTodo(req, res, url, params) {
+-    const id = Number(params.id);
+-    if (!Number.isInteger(id) || id <= 0) return sendError(res, 400, 'invalid id');
++    const id = todoId(params);
+     const result = validateTodoInput(await readJsonBody(req), { partial: true });
+     if (result.errors) return sendError(res, 400, 'invalid todo', result.errors);
+     const todo = store.update(id, result.value);
+@@ -36,8 +41,7 @@ export function createRoutes(store) {
+   }
+ 
+   async function deleteTodo(req, res, url, params) {
+-    const id = Number(params.id);
+-    if (!Number.isInteger(id) || id <= 0) return sendError(res, 400, 'invalid id');
++    const id = todoId(params);
+     if (!store.remove(id)) return sendError(res, 404, 'todo not found');
+     sendNoContent(res);
+   }

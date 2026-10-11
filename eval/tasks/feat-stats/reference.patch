@@ -1,0 +1,43 @@
+diff --git a/src/routes.js b/src/routes.js
+index 273738a..e83ae8e 100644
+--- a/src/routes.js
++++ b/src/routes.js
+@@ -11,6 +11,12 @@ export function createRoutes(store) {
+     sendJson(res, 200, paginate(todos, pageParams(url.searchParams)));
+   }
+ 
++  async function todoStats(req, res) {
++    const todos = store.list();
++    const done = todos.filter((todo) => todo.done).length;
++    sendJson(res, 200, { total: todos.length, done, open: todos.length - done });
++  }
++
+   async function createTodo(req, res) {
+     const result = validateTodoInput(await readJsonBody(req));
+     if (result.errors) return sendError(res, 400, 'invalid todo', result.errors);
+@@ -45,6 +51,8 @@ export function createRoutes(store) {
+   return [
+     { method: 'GET', pattern: /^\/todos$/, handler: listTodos },
+     { method: 'POST', pattern: /^\/todos$/, handler: createTodo },
++    // Before /todos/:id, which would otherwise read "stats" as an id.
++    { method: 'GET', pattern: /^\/todos\/stats$/, handler: todoStats },
+     { method: 'GET', pattern: /^\/todos\/(?<id>[^/]+)$/, handler: getTodo },
+     { method: 'PATCH', pattern: /^\/todos\/(?<id>[^/]+)$/, handler: updateTodo },
+     { method: 'DELETE', pattern: /^\/todos\/(?<id>[^/]+)$/, handler: deleteTodo },
+diff --git a/test/api.test.js b/test/api.test.js
+index a5116e8..ecd8310 100644
+--- a/test/api.test.js
++++ b/test/api.test.js
+@@ -73,3 +73,12 @@ describe('todos API', () => {
+     expect((await call('PUT', '/todos')).status).toBe(405);
+   });
+ });
++
++describe('stats', () => {
++  it('counts total, done, and open todos', async () => {
++    await call('POST', '/todos', { title: 'a' });
++    await call('POST', '/todos', { title: 'b', done: true });
++    await call('POST', '/todos', { title: 'c' });
++    expect((await call('GET', '/todos/stats')).body).toEqual({ total: 3, done: 1, open: 2 });
++  });
++});
