@@ -3,6 +3,7 @@
 #   sh eval/run.sh <baseline|gaptrap> [task-id...] [--trials N]
 # Each run costs real agent tokens. EVAL_MODEL picks the model (the CLI's
 # default when unset); EVAL_CLAUDE_FLAGS adds flags to the claude call;
+# EVAL_TIMEOUT_S caps one agent run (default 1800 seconds);
 # EVAL_KEEP=1 keeps each run's working copy.
 set -eu
 eval_dir=$(cd "$(dirname "$0")" && pwd)
@@ -57,7 +58,9 @@ for task in $tasks; do
     start=$(date +%s)
     # EVAL_CLAUDE_FLAGS is split on spaces on purpose.
     # shellcheck disable=SC2086
-    (cd "$work" && claude -p "$(cat "$task_dir/task.md")" --dangerously-skip-permissions \
+    # perl's alarm is the timeout: macOS has no timeout(1). Exit 142 is SIGALRM.
+    (cd "$work" && perl -e 'alarm shift; exec @ARGV or die "exec: $!"' "${EVAL_TIMEOUT_S:-1800}" \
+      claude -p "$(cat "$task_dir/task.md")" --dangerously-skip-permissions \
       --output-format json ${EVAL_MODEL:+--model "$EVAL_MODEL"} ${EVAL_CLAUDE_FLAGS:-}) \
       >"$logs/claude.json" 2>"$logs/claude.stderr"
     agent_exit=$?
