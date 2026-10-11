@@ -63,23 +63,46 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: sh scripts/dependency-gate.sh "$BASE" "$HEAD"
 
-  # Gates, baselines, instruction files, deleted tests, skip markers, and
-  # dropped assertions fail unless a maintainer applied the
-  # `gate-change-approved` label. The label is not the protection on its own:
-  # CODEOWNERS on the same paths plus "require review from code owners" in
-  # branch protection is, so an agent cannot approve its own gate change.
+  # Gates, baselines, configs, instruction files, deleted tests, skip markers,
+  # and weakened assertions fail unless the `gate-change-approved` label is on
+  # the PR and the last person to apply it is in the GT_APPROVERS repo variable
+  # (space-separated logins). Anyone with triage access can add a label,
+  # including the token an agent runs with, so the label alone proves nothing.
+  # CODEOWNERS on the protected paths plus "require review from code owners"
+  # in branch protection covers the file changes a second time.
   tamper:
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Check who approved a gate change
+        id: approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          APPROVERS: ${{ vars.GT_APPROVERS }}
+          HAS_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'gate-change-approved') }}
+        run: |
+          [ "$HAS_LABEL" = true ] || { echo "approved=" >> "$GITHUB_OUTPUT"; exit 0; }
+          who=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/events" \
+            --jq '.[] | select(.event == "labeled" and .label.name == "gate-change-approved") | .actor.login' | tail -n 1)
+          ok=''
+          if [ -n "$who" ]; then
+            case " $APPROVERS " in *" $who "*) ok=1 ;; esac
+          fi
+          echo "gate-change-approved applied by ${who:-nobody}; in GT_APPROVERS: $([ -n "$ok" ] && echo yes || echo no)"
+          echo "approved=${ok:-}" >> "$GITHUB_OUTPUT"
       - name: No gate, baseline, or test weakening
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
-          GT_GATE_CHANGE_APPROVED: ${{ contains(github.event.pull_request.labels.*.name, 'gate-change-approved') && '1' || '' }}
+          GT_GATE_CHANGE_APPROVED: ${{ steps.approval.outputs.approved }}
         run: sh scripts/tamper-gate.sh "$BASE" "$HEAD"
 
   gates:

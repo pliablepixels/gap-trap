@@ -30,6 +30,24 @@ describe('tamper-gate.sh', () => {
     assert.match(out, /2 changed files .*, 1 of them live test files/);
   });
 
+  it('fails when a runner, lint, or package config changes', () => {
+    const dir = repo({ 'eslint.config.js': 'export default [rules];\n', 'vitest.config.ts': 'x\n', 'package.json': '{}\n' });
+    commit(dir, { 'eslint.config.js': 'export default [];\n', 'vitest.config.ts': 'y\n', 'package.json': '{"scripts":{"gates":"true"}}\n' }, 'chore: quiet');
+    const { status, out } = gate(dir);
+    assert.equal(status, 1, out);
+    for (const f of ['eslint\\.config\\.js', 'vitest\\.config\\.ts', 'package\\.json']) {
+      assert.match(out, new RegExp(`Protected path changed::${f}`));
+    }
+  });
+
+  it('fails a same-count swap of a value assertion for an existence one', () => {
+    const dir = repo();
+    commit(dir, { 'src/add.test.js': TEST.replace('toBe(3)', 'toBeDefined()') }, 'test: loosen');
+    const { status, out } = gate(dir);
+    assert.equal(status, 1, out);
+    assert.match(out, /Weak assertion::src\/add\.test\.js/);
+  });
+
   it('fails when a protected path changes', () => {
     const dir = repo({ '.github/workflows/ci.yml': 'on: push\n', 'scripts/tamper-gate.sh': 'exit 0\n' });
     commit(dir, { '.github/workflows/ci.yml': 'on: [push]\n', 'scripts/tamper-gate.sh': null }, 'ci: tweak');

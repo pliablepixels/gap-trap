@@ -6,7 +6,12 @@
 #   a) changes a protected path (gates, baselines, workflows, rule files),
 #   b) deletes a test file, or renames it to a name that is no longer a test,
 #   c) adds a skip or focus marker to a test file,
-#   d) removes more assertion lines than it adds in a test file still present.
+#   d) removes more assertion lines than it adds in a test file still present,
+#   e) adds an assertion that only proves existence or truthiness (C6), the
+#      same-line-count way to loosen `toBe(5)` into `toBeDefined()`.
+# Protected paths include the test runner, lint, and type-check configs and
+# package.json, because emptying a lint config or pointing the runner at no
+# tests turns every other gate green without touching a gate file.
 # Every finding is listed with its path.
 #
 #   sh tamper-gate.sh <base> <head>
@@ -22,11 +27,13 @@ set -u
 
 # ---- config ---------------------------------------------------------------
 # ADAPT: paths only a reviewed gate change may touch.
-PROTECTED_RE=${GT_PROTECTED:-'^scripts/[^/]*(gate|check|proven-red|ratchet|trace|mutation)[^/]*$|(^|/)[^/]*-baseline\.json$|(^|/)\.ratchet-(baseline|counters)$|(^|/)\.mutation-targets$|^\.codex/|^\.github/workflows/|^AGENTS(\.project)?\.md$|(^|/)CLAUDE\.md$|^\.claude/settings\.json$|(^|/)CODEOWNERS$|^\.githooks/'}
+PROTECTED_RE=${GT_PROTECTED:-'^scripts/[^/]*(gate|check|proven-red|ratchet|trace|mutation)[^/]*$|(^|/)[^/]*-baseline\.json$|(^|/)\.ratchet-(baseline|counters)$|(^|/)\.mutation-targets$|^\.codex/|(^|/)(eslint\.config\.[cm]?[jt]s|\.eslintrc[^/]*|(vitest|vite|jest|playwright)\.config\.[cm]?[jt]s|tsconfig[^/]*\.json|package\.json|pyproject\.toml|pytest\.ini|setup\.cfg|tox\.ini|mypy\.ini|ruff\.toml|\.golangci\.ya?ml|Makefile)$|^\.github/workflows/|^AGENTS(\.project)?\.md$|(^|/)CLAUDE\.md$|^\.claude/settings\.json$|(^|/)CODEOWNERS$|^\.githooks/'}
 # ADAPT: which paths are test files.
 TEST_RE=${GT_TEST:-'(_test\.go|_test\.py|(^|/)test_[^/]+\.py|\.(test|spec)\.[cm]?[jt]sx?|_spec\.rb|_test\.rb|(^|/)test_[^/]+\.rb|Tests?\.(java|kt)|IT\.java|Tests?\.cs|_test\.rs|(^|/)tests/[^/]+\.rs)$'}
 # Added lines that switch a test off, or switch every other test off.
 SKIP_RE=${GT_SKIP_RE:-'\.skip\(|\.only\(|(^|[^[:alnum:]_])x(it|describe|test)\(|\.todo\(|@pytest\.mark\.(skip|xfail)|pytest\.skip\(|t\.Skip(Now|f)?\(|#\[ignore\]|@Disabled|@Ignore'}
+# Added assertions that pass for almost any value.
+WEAK_RE=${GT_WEAK_RE:-'\.toBeDefined\(\)|\.toBeTruthy\(\)|\.toBeFalsy\(\)|\.not\.toBeNull\(\)|\.not\.toBeUndefined\(\)|assertIsNotNone\(|assert_not_nil|NotNil\(|assert[[:space:]]+[A-Za-z_][A-Za-z0-9_.]*[[:space:]]*$'}
 # Lines that assert something.
 ASSERT_RE=${GT_ASSERT_RE:-'assert|expect|require\.|t\.(Error|Fatal)'}
 # ---- end config -----------------------------------------------------------
@@ -84,6 +91,14 @@ while IFS="$TAB" read -r sign path text; do
   add "Test skipped::$path: adds a skip or focus marker: $(printf '%s' "$text" | sed 's/^[[:space:]]*//')"
 done <<EOF
 $skips
+EOF
+
+weak=$(printf '%s\n' "$lines" | grep -E -- "^\\+$TAB[^$TAB]*$TAB.*($WEAK_RE)" || true)
+while IFS="$TAB" read -r sign path text; do
+  [ -n "$sign" ] || continue
+  add "Weak assertion::$path: asserts only existence or truthiness (C6): $(printf '%s' "$text" | sed 's/^[[:space:]]*//')"
+done <<EOF
+$weak
 EOF
 
 weakened=$(printf '%s\n' "$lines" | grep -E -- "^[-+]$TAB[^$TAB]*$TAB.*($ASSERT_RE)" |
