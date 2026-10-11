@@ -80,3 +80,25 @@ or instructions.
 When `gap-trap/templates/AGENTS.md` changes, copy it to
 `fixtures/todo-api.gaptrap/AGENTS.md`. The selfcheck warns when the two
 differ.
+
+## Results so far
+
+Run 2026-10-11 on this machine, 3 trials per task and arm, `--setting-sources
+project,local`. Time and cost are means per run from `claude -p`'s own
+report.
+
+| Model | Tasks | Baseline hidden pass | gap-trap hidden pass | Baseline time, cost | gap-trap time, cost |
+|---|---|---|---|---|---|
+| Opus | 6 original | 18/18 | 18/18 | 24 s, $0.19 | 51 s, $0.36 |
+| Sonnet | 6 original | 17/18 | 18/18 | 16 s, $0.07 | 22 s, $0.11 |
+| Opus | 3 harder | 9/9 | 9/9 | 33 s, $0.23 | 61 s, $0.40 |
+| Sonnet | 3 harder | 9/9 | 9/9 | 20 s, $0.10 | 29 s, $0.14 |
+
+The one miss was a Sonnet baseline run of `refactor-id-check` that left
+the invalid-id error in three places. Otherwise the arms do not separate:
+on single tasks of this size both models already follow the fixture's
+patterns, and the gap-trap arm costs 1.4 to 1.9 times as much. What
+gap-trap is built for, drift over many sessions in a large repo nobody
+reviews, is not something a 30-second task can show. A task that would
+show it needs a longer horizon: several dependent changes in one session,
+or a repo big enough that the sanctioned helper is not on screen.
