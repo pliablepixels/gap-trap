@@ -110,7 +110,9 @@ Do not dispatch stronger subagents from a weaker orchestrator, start
    otherwise leave it out and list it in the report. On GitHub, add
    `templates/gates/agent-loop.yml` and turn on secret scanning and CodeQL
    default setup (gates.md, Security scanning), and list the secrets and
-   repo settings the loop needs. The stack table there picks the reference: native ports
+   repo settings the loop needs. Create the loop's labels with
+   `gh label create needs-human --force` and
+   `gh label create gate-change-approved --force`. The stack table there picks the reference: native ports
    for Node and Python, shell references that need only git, grep, and
    awk for every other language. Set the instruction gate's word budget
    at the current count plus half, rounded up to the next 500.

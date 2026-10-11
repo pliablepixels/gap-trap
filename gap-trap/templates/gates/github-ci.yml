@@ -1,7 +1,7 @@
 # Reference CI for the gap-trap gates (GitHub Actions). ADAPT: the install
 # and test commands, the working directory, and the Node setup if the repo
-# is not Node. Make `gates`, `proven-red`, `pr-acceptance`, and `tamper`
-# required checks in branch protection; a check nobody requires is advice.
+# is not Node. Make `gates`, `proven-red`, `pr-acceptance`, `dependencies`,
+# and `tamper` required checks in branch protection; a check nobody requires is advice.
 # Secret scanning and SAST are not jobs here: on GitHub turn on secret
 # scanning with push protection and CodeQL default setup (setup does it
 # with `gh api`); elsewhere add gitleaks and semgrep jobs.
@@ -9,6 +9,9 @@ name: CI
 
 on:
   pull_request:
+    # labeled/unlabeled re-run the tamper job when a maintainer adds
+    # gate-change-approved; a manual re-run reuses the old label list.
+    types: [opened, synchronize, reopened, labeled, unlabeled]
   push:
     branches: [main]            # ADAPT: the default branch
 
@@ -42,7 +45,17 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: sh scripts/acceptance-trace.sh "$BASE" "$HEAD"
-      # C1: a manifest that gains a line needs a '## Dependencies' reason.
+
+  # C1: a manifest that gains a line needs a '## Dependencies' reason. Its
+  # own job with no bot exemption: a job skipped by `if:` reads as passing,
+  # and bots (Renovate, an agent's GitHub App) add dependencies too.
+  dependencies:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: New dependencies are justified
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
