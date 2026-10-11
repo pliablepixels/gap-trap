@@ -1,7 +1,10 @@
 # Reference CI for the gap-trap gates (GitHub Actions). ADAPT: the install
 # and test commands, the working directory, and the Node setup if the repo
-# is not Node. Make `unit-tests`, `gates`, and `proven-red` required checks
-# in branch protection; a check nobody requires is advice.
+# is not Node. Make `gates`, `proven-red`, `pr-acceptance`, and `tamper`
+# required checks in branch protection; a check nobody requires is advice.
+# Secret scanning and SAST are not jobs here: on GitHub turn on secret
+# scanning with push protection and CodeQL default setup (setup does it
+# with `gh api`); elsewhere add gitleaks and semgrep jobs.
 name: CI
 
 on:
@@ -25,11 +28,46 @@ jobs:
       github.event.pull_request.user.type != 'Bot'
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: PR body has acceptance lines, and a spec on a feat
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: sh scripts/pr-body-check.sh
+      # Each [A<n>] acceptance line names a test this PR adds or changes.
+      - name: Acceptance lines trace to tests
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: sh scripts/acceptance-trace.sh "$BASE" "$HEAD"
+      # C1: a manifest that gains a line needs a '## Dependencies' reason.
+      - name: New dependencies are justified
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: sh scripts/dependency-gate.sh "$BASE" "$HEAD"
+
+  # Gates, baselines, instruction files, deleted tests, skip markers, and
+  # dropped assertions fail unless a maintainer applied the
+  # `gate-change-approved` label. The label is not the protection on its own:
+  # CODEOWNERS on the same paths plus "require review from code owners" in
+  # branch protection is, so an agent cannot approve its own gate change.
+  tamper:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: No gate, baseline, or test weakening
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          GT_GATE_CHANGE_APPROVED: ${{ contains(github.event.pull_request.labels.*.name, 'gate-change-approved') && '1' || '' }}
+        run: sh scripts/tamper-gate.sh "$BASE" "$HEAD"
 
   gates:
     runs-on: ubuntu-latest
@@ -67,4 +105,11 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD: ${{ github.event.pull_request.head.sha || github.event.after }}
         run: node scripts/proven-red.mjs "$BASE" "$HEAD" --title "$PR_TITLE"   # ADAPT: sh scripts/proven-red.sh for the shell port
-      - run: npm run test:mutation        # ADAPT, or drop until mutation targets exist
+      # A new test that fails on one run in five is noise the next agent
+      # learns to ignore. Each changed test runs five times at head.
+      - name: Changed tests are deterministic
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.event.after }}
+        run: sh scripts/flake-check.sh "$BASE" "$HEAD"
+      - run: sh scripts/mutation-smoke.sh   # ADAPT, or drop until .mutation-targets exists

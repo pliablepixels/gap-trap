@@ -1,0 +1,140 @@
+# Agent loop for gap-trap build runs (GitHub Actions), reference. Three jobs:
+#   review  two reviews in two fresh contexts (Standards, Spec); a FAIL
+#           verdict fails the job, so it can be a required check.
+#   fix     answers a red CI run on an agent's PR, at most three times.
+#   merge   queues auto-merge for low-risk PRs; everything else is labelled
+#           needs-human (reference/build.md, step 7; AGENTS.md P8).
+#
+# Needs: secret ANTHROPIC_API_KEY; secret GT_PUSH_TOKEN (a fine-grained token
+# or GitHub App token with contents:write), because a push made with
+# GITHUB_TOKEN does not start CI and the fixed commit would never be checked;
+# "Allow auto-merge" on in the repo settings, which the merge job checks
+# because `gh pr merge --auto` falls back to an immediate merge without it.
+# ADAPT: the CI workflow name in `workflows:`, GT_HUMAN_PATHS, the model.
+name: Agent loop
+
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review]
+  workflow_run:
+    workflows: [CI]               # ADAPT: the name of the gates workflow
+    types: [completed]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+  id-token: write
+
+jobs:
+  review:
+    if: github.event_name == 'pull_request' && !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Standards and Spec review
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_args: --model opus --max-turns 60
+          prompt: |
+            Review PR #${{ github.event.pull_request.number }} (base ${{ github.event.pull_request.base.sha }}, head ${{ github.event.pull_request.head.sha }}).
+            You did not write this code. Run two reviews as two separate subagents, each starting fresh:
+            1. Standards: the diff against AGENTS.md, AGENTS.project.md contracts, and the playbooks they list. Skip anything a gate already enforces.
+            2. Spec: the diff against each [A<n>] line under "## Acceptance" in the PR body (`gh pr view --json body`). For each line: implemented, missing, or looks implemented but wrong, quoting the line. Also list behavior the PR adds that no line asked for.
+            Report only findings you verified in the code. Keep the two lists under separate headings.
+            Write the result to review.md, ending with exactly one line: `VERDICT: PASS` when neither list has a finding that must be fixed before merge, else `VERDICT: FAIL`.
+            Post review.md as one PR comment with `gh pr comment --body-file review.md`.
+      - name: Verdict
+        run: |
+          test -f review.md || { echo "::error title=No review::the review wrote no review.md"; exit 2; }
+          tail -n 1 review.md | grep -qx 'VERDICT: PASS' || { echo "::error title=Review failed::see the review comment on the PR"; exit 1; }
+
+  fix:
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_branch }}
+          fetch-depth: 0
+          token: ${{ secrets.GT_PUSH_TOKEN }}
+      - name: Count earlier fix attempts
+        id: tries
+        env:
+          DEFAULT: ${{ github.event.repository.default_branch }}
+        run: |
+          n=$(git log --format=%B "origin/$DEFAULT..HEAD" | grep -c '^Autofix-Attempt:' || true)
+          echo "n=$n" >> "$GITHUB_OUTPUT"
+          [ "$n" -lt 3 ] || echo "::warning title=Fix budget used::three fix attempts already; leaving the PR for a person"
+      - name: Fix the red run
+        if: steps.tries.outputs.n < 3
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_args: --model opus --max-turns 80
+          prompt: |
+            CI run ${{ github.event.workflow_run.id }} failed on branch ${{ github.event.workflow_run.head_branch }}.
+            Read the failure with `gh run view ${{ github.event.workflow_run.id }} --log-failed`. Find the cause (AGENTS.md P4) and fix it.
+            Never edit gate scripts, baselines, CI files, or instruction files, never delete or skip a test, and never weaken an assertion: the tamper gate fails all of these. If the only fix is one of those, change nothing and write why to fix-blocked.md.
+            Run the combined gate command until it is green. Commit with a conventional message whose body ends with the line
+            `Autofix-Attempt: ${{ steps.tries.outputs.n }}`.
+      - name: Push the fix, or hand over
+        if: steps.tries.outputs.n < 3
+        env:
+          GH_TOKEN: ${{ secrets.GT_PUSH_TOKEN }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          if [ -f fix-blocked.md ]; then
+            pr=$(gh pr list --head "$BRANCH" --json number --jq '.[0].number')
+            gh pr comment "$pr" --body-file fix-blocked.md
+            gh pr edit "$pr" --add-label needs-human
+            exit 1
+          fi
+          git push origin "HEAD:$BRANCH"
+
+  merge:
+    needs: review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Queue auto-merge for a low-risk change
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          # ADAPT: paths that always need a person (auth, payments, migrations).
+          GT_HUMAN_PATHS: '(^|/)(auth|migrations?|payments?)/'
+        run: |
+          high=''
+          sh scripts/tamper-gate.sh "$BASE" "$HEAD" >/dev/null || high="tamper gate"
+          # ADAPT: the dependency gate's manifest list.
+          git diff --name-only "$BASE...$HEAD" | grep -Eq '(^|/)(package\.json|requirements[^/]*\.txt|pyproject\.toml|go\.mod|Cargo\.toml|Gemfile|pom\.xml)$' && high="${high:+$high, }dependency change"
+          git diff --name-only "$BASE...$HEAD" | grep -Eq "$GT_HUMAN_PATHS" && high="${high:+$high, }human path"
+          if [ -n "$high" ]; then
+            gh pr edit "$PR" --add-label needs-human
+            echo "High risk ($high): left for a person."
+            exit 0
+          fi
+          [ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .allow_auto_merge)" = true ] || {
+            echo "::error title=Auto-merge is off::turn on 'Allow auto-merge' in the repo settings; without it gh merges immediately"; exit 1; }
+          gh pr merge "$PR" --auto --squash
