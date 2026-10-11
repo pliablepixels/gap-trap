@@ -50,7 +50,7 @@ for task in $tasks; do
     mkdir -p "$logs"
     echo "$run_id: $work"
 
-    sh "$eval_dir/lib/prepare.sh" "$arm" "$work"
+    sh "$eval_dir/lib/prepare.sh" "$arm" "$work" || { echo "eval: prepare failed for $arm in $work" >&2; exit 2; }
     base=$(git -C "$work" rev-parse HEAD)
     (cd "$work" && npm ci --no-audit --no-fund) >"$logs/install.log" 2>&1
 

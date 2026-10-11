@@ -10,7 +10,11 @@
 #     "command": "sh \"$CLAUDE_PROJECT_DIR\"/scripts/stop-gate.sh"}]}]}}
 #
 # Changed means: differs from HEAD (staged, unstaged, untracked) or sits in
-# commits not on the upstream branch. Nothing changed, nothing to run.
+# commits not on the upstream branch, or, on a branch with no upstream yet,
+# not on the default branch. Nothing changed, nothing to run.
+#
+# Subagents end with SubagentStop, not Stop, so wire the same command under
+# both or a subagent's "done" is ungated.
 #
 # A gate that stays red would block forever, so after GT_STOP_MAX blocks in a
 # row the hook lets the agent stop and prints that the gates are still red;
@@ -38,11 +42,16 @@ count_file="$(git rev-parse --git-dir)/gap-trap-stop-blocks"
 changed=$( {
   git diff --name-only HEAD 2>/dev/null
   git ls-files --others --exclude-standard
-  git rev-parse --abbrev-ref '@{upstream}' >/dev/null 2>&1 && git diff --name-only '@{upstream}...HEAD'
+  base=$(git rev-parse --abbrev-ref '@{upstream}' 2>/dev/null \
+    || git symbolic-ref -q --short refs/remotes/origin/HEAD \
+    || { git rev-parse -q --verify main >/dev/null && echo main; } \
+    || { git rev-parse -q --verify master >/dev/null && echo master; })
+  [ -n "$base" ] && git diff --name-only "$base...HEAD" 2>/dev/null
 } | sort -u | while IFS= read -r f; do [ -f "$f" ] && printf '%s\n' "$f"; done)
 
 if [ -z "$changed" ]; then
   rm -f "$count_file"
+  echo "stop-gate: 0 changed files, no gates to run."
   exit 0
 fi
 

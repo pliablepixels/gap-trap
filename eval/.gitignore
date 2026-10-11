@@ -1,3 +1,5 @@
 results/runs/
 results/*.jsonl
 results/*.log
+results/**/*.jsonl
+results/logs/

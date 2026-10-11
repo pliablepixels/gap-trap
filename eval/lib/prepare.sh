@@ -21,3 +21,8 @@ git config user.name eval
 git config user.email eval@example.invalid
 git add -A
 git commit -qm "initial import"
+# Work happens on a branch, as build mode does, so the stop gate can count
+# the agent's commits against main.
+git checkout -qb gt/eval
+# The gaptrap arm's pre-commit hook, enabled the way setup tells a clone to.
+if [ -d .githooks ]; then git config core.hooksPath .githooks; fi
