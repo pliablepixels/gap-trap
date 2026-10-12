@@ -41,11 +41,13 @@ tier; docs reference IDs, never copied text.
   that gate instead of a bespoke new test. Gate: the proven-red CI job runs
   each change's tests against the pre-change code, fails when they pass, and
   says whether the red was an assertion or only a missing symbol.
-- P3. Run the gates covering the change before every commit; run the full
-  suite before push or PR. Never commit after a failed or unrun gate.
-  Gate: the stop hook runs the covering gates when an agent ends its
-  turn, and blocks the stop while one is red; pre-commit and CI repeat
-  them.
+- P3. Before every commit and before handing off, run the gates covering
+  the change with `sh scripts/stop-gate.sh`. Run the full suite and build
+  once, before push or PR, not after every change. Never commit after a
+  failed or unrun gate. Gate: the stop hook runs the same script when an
+  agent ends its turn and blocks the stop while a gate is red; on a tree
+  unchanged since a green run it passes at once. Pre-commit and CI repeat
+  the gates.
 - P4. Read failures and fix the cause. Never blindly retry.
 - P5. One logical change per conventional commit.
 - P6. Verification runs direct commands. Tooling that transforms output,

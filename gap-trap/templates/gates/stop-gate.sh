@@ -16,6 +16,11 @@
 # Subagents end with SubagentStop, not Stop, so wire the same command under
 # both or a subagent's "done" is ungated.
 #
+# A green run leaves a stamp of the working state (HEAD, the diff against it,
+# every untracked file, and GT_GATES_CMD), and a later run on the same state passes without
+# running the gates again. So an agent can verify by running this script
+# itself, and the hook at the end of its turn costs nothing.
+#
 # A gate that stays red would block forever, so after GT_STOP_MAX blocks in a
 # row the hook lets the agent stop and prints that the gates are still red;
 # a pass resets the count. The pre-commit hook and CI still refuse the change.
@@ -26,7 +31,8 @@ set -u
 # ---- config ---------------------------------------------------------------
 STOP_MAX=${GT_STOP_MAX:-3}
 # ADAPT: the gates covering a change: the tests related to the changed files,
-# the instruction gate, and the ratchet. Changed paths arrive as arguments.
+# then gates:fast (the instruction gate, the ratchet, the type check). Changed
+# paths arrive as arguments.
 run_gates() {
   if [ -n "${GT_GATES_CMD:-}" ]; then sh -c "$GT_GATES_CMD" stop-gate "$@"; return; fi
   npx vitest related --run "$@" && npm run --silent gates:fast
@@ -37,7 +43,9 @@ run_gates() {
 
 top=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
 cd "$top" || exit 0
-count_file="$(git rev-parse --git-dir)/gap-trap-stop-blocks"
+git_dir=$(git rev-parse --git-dir)
+count_file="$git_dir/gap-trap-stop-blocks"
+stamp_file="$git_dir/gap-trap-green"
 
 changed=$( {
   git diff --name-only HEAD 2>/dev/null
@@ -56,6 +64,18 @@ if [ -z "$changed" ]; then
 fi
 
 n=$(printf '%s\n' "$changed" | wc -l | tr -d ' ')
+state=$( {
+  printf '%s\n' "${GT_GATES_CMD:-}"
+  git rev-parse HEAD
+  git diff HEAD --binary
+  git ls-files --others --exclude-standard | while IFS= read -r f; do
+    printf '%s ' "$f"; git hash-object -- "$f"
+  done
+} 2>/dev/null | git hash-object --stdin)
+if [ "$state" = "$(cat "$stamp_file" 2>/dev/null)" ]; then
+  echo "stop-gate: $n changed file(s), unchanged since the last green run."
+  exit 0
+fi
 # Split on newlines only, so a path with a space stays one argument.
 set -f; IFS='
 '
@@ -67,6 +87,7 @@ status=$?
 
 if [ "$status" -eq 0 ]; then
   rm -f "$count_file"
+  echo "$state" > "$stamp_file"
   echo "stop-gate: gates green over $n changed file(s)."
   exit 0
 fi

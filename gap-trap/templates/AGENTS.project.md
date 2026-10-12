@@ -36,7 +36,8 @@ Gate: `{{path/to/instruction-gate}}` ({{what it greps}}); the ratchet holds {{co
 {{LINT_CMD}}
 ```
 
-Per commit, run what the change touches; the full set before push or PR.
+Per commit and before handing off, `sh scripts/stop-gate.sh` (the gates
+covering the change); the full set once, before push or PR.
 Ratchet baselines lower with `{{RATCHET_CMD}} --update`, which refuses to
 write a rise; raising one is a hand edit to the baseline file with a reason
 in the commit message (C7). CI also runs proven red (P2) and

@@ -115,7 +115,7 @@ Do not dispatch stronger subagents from a weaker orchestrator, start
    `gh label create gate-change-approved --force`, and set the
    `GT_APPROVERS` repo variable to the maintainer's login (`gh variable
    set GT_APPROVERS --body <login>`). On Node add a `gates:fast` script
-   (instruction gate and ratchet) for the stop gate. The stack table there picks the reference: native ports
+   (instruction gate, ratchet, type check) for the stop gate. The stack table there picks the reference: native ports
    for Node and Python, shell references that need only git, grep, and
    awk for every other language. Set the instruction gate's word budget
    at the current count plus half, rounded up to the next 500.

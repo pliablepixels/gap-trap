@@ -211,8 +211,18 @@ unless started with `--bare`.
 
 Keep the covering set under about a minute: tests related to the
 changed files (`vitest related --run`, `pytest --testmon`, the changed
-Go packages), not the full suite. The full suite runs before push (P3)
-and in CI.
+Go packages), then `gates:fast`, not the full suite. Related tests follow
+imports, so a gate that scans the tree (the instruction gate, the
+ratchet) never counts as related to anything and has to run every time.
+The full suite and build run once before push (P3) and in CI.
+
+A green run writes a stamp of the working state (HEAD, the diff, the
+untracked files, `GT_GATES_CMD`) to the git dir, and a run on the same
+state passes without running anything. P3 has the agent verify with the
+same script, so the hook at the end of its turn is free, and a turn that
+changed nothing since does not pay for the gates again. In an eval on a
+1,400-file repo, agents without this ran the full gates and a production
+build by hand on a one-line change, and then the hook ran the suite again.
 
 Reference: `templates/gates/stop-gate.sh`, wired by
 `templates/claude-settings.json` into `.claude/settings.json`. Codex has
@@ -321,7 +331,8 @@ blocking lints, the instruction gate, and the ratchet, so P3 has a name
 to cite: `npm run gates` on Node, a `gates` target in a `Makefile`
 everywhere else (Python, Go, Rust, Java all read a Makefile). Add a
 second, `gates:fast` (or `make gates-fast`), with only the instruction
-gate and the ratchet; the stop gate runs it after the related tests. Cost it:
+gate, the ratchet, and the type check; the stop gate runs it after the
+related tests. Cost it:
 the origin repo's runs in about a minute locally.
 
 Pre-commit: Node repos use husky; every other stack gets a versioned
