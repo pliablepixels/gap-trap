@@ -1,0 +1,56 @@
+diff --git a/app/src/components/settings/EventsPlaybackSection.tsx b/app/src/components/settings/EventsPlaybackSection.tsx
+index 6afd1ee8..71082851 100644
+--- a/app/src/components/settings/EventsPlaybackSection.tsx
++++ b/app/src/components/settings/EventsPlaybackSection.tsx
+@@ -183,7 +183,7 @@ export function EventsPlaybackSection({
+               />
+               <span className="text-xs text-muted-foreground">{t('settings.events_per_page_suffix')}</span>
+               <div className="flex gap-1.5">
+-                {[10, 20, 50].map((val) => (
++                {[10, 20, 50, 100].map((val) => (
+                   <Button key={val} variant="outline" size="sm" className="h-7 text-xs px-2"
+                     onClick={() => update('monitorDetailRecentEventsCount', val)}
+                     data-testid={`monitor-recent-events-count-preset-${val}`}>
+diff --git a/app/src/components/settings/__tests__/EventsPlaybackSection.test.tsx b/app/src/components/settings/__tests__/EventsPlaybackSection.test.tsx
+index 812f5174..2aad690a 100644
+--- a/app/src/components/settings/__tests__/EventsPlaybackSection.test.tsx
++++ b/app/src/components/settings/__tests__/EventsPlaybackSection.test.tsx
+@@ -36,10 +36,10 @@ describe('EventsPlaybackSection recent-events count', () => {
+     expect(update).toHaveBeenCalledWith('monitorDetailRecentEventsCount', 10);
+   });
+ 
+-  it('clamps a typed value above the max down to 50', () => {
++  it('clamps a typed value above the max down to 100', () => {
+     const update = renderSection();
+     fireEvent.change(screen.getByTestId('settings-monitor-recent-events-count'), { target: { value: '244' } });
+-    expect(update).toHaveBeenCalledWith('monitorDetailRecentEventsCount', 50);
++    expect(update).toHaveBeenCalledWith('monitorDetailRecentEventsCount', 100);
+   });
+ 
+   it('writes the open-events-in-fullscreen switch (refs #462, #463)', () => {
+diff --git a/app/src/lib/monitor/__tests__/monitor-recent-events.test.ts b/app/src/lib/monitor/__tests__/monitor-recent-events.test.ts
+index 14f43fb4..f3672df4 100644
+--- a/app/src/lib/monitor/__tests__/monitor-recent-events.test.ts
++++ b/app/src/lib/monitor/__tests__/monitor-recent-events.test.ts
+@@ -11,7 +11,7 @@ describe('clampRecentEventsCount', () => {
+     expect(clampRecentEventsCount(-5)).toBe(1);
+   });
+   it('clamps above max down to max', () => {
+-    expect(clampRecentEventsCount(999)).toBe(50);
++    expect(clampRecentEventsCount(999)).toBe(100);
+   });
+   it('rounds fractional values', () => {
+     expect(clampRecentEventsCount(4.6)).toBe(5);
+diff --git a/app/src/lib/zmninja-ng-constants.ts b/app/src/lib/zmninja-ng-constants.ts
+index dc5db86e..c31a9f56 100644
+--- a/app/src/lib/zmninja-ng-constants.ts
++++ b/app/src/lib/zmninja-ng-constants.ts
+@@ -392,7 +392,7 @@ export const EVENTS_AUTO_REFRESH = {
+ export const MONITOR_DETAIL_RECENT_EVENTS = {
+   defaultCount: 20,
+   minCount: 1,
+-  maxCount: 50,
++  maxCount: 100,
+ } as const;
+ 
+ /**

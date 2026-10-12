@@ -1,0 +1,1 @@
+The recent events list on a monitor's page tops out at 50 events. Please raise the limit to 100, and add a 100 button next to the 10 / 20 / 50 presets in Settings (test id `monitor-recent-events-count-preset-100`). Everything else about that setting stays the same, including the default of 20.

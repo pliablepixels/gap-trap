@@ -3,3 +3,4 @@ results/*.jsonl
 results/*.log
 results/**/*.jsonl
 results/logs/
+zmng/results/

@@ -1,0 +1,182 @@
+diff --git a/app/src/hooks/useEventSummary.ts b/app/src/hooks/useEventSummary.ts
+new file mode 100644
+index 00000000..d2c548b3
+--- /dev/null
++++ b/app/src/hooks/useEventSummary.ts
+@@ -0,0 +1,17 @@
++/**
++ * One-line summary of an event for the clipboard:
++ * `<monitor> - <start, in the user's date/time format> - <length>s`.
++ */
++import { useMemo } from 'react';
++import type { EventData } from '../api/types';
++import { useDateTimeFormat } from './useDateTimeFormat';
++
++export function useEventSummary(event: EventData | undefined, monitorName: string | undefined): string {
++  const { fmtDateTime } = useDateTimeFormat();
++  return useMemo(() => {
++    if (!event) return '';
++    const start = fmtDateTime(new Date(event.Event.StartDateTime.replace(' ', 'T')));
++    const seconds = Math.round(Number(event.Event.Length) || 0);
++    return `${monitorName ?? event.Event.MonitorId} - ${start} - ${seconds}s`;
++  }, [event, monitorName, fmtDateTime]);
++}
+diff --git a/app/src/locales/de/translation.json b/app/src/locales/de/translation.json
+index 9756c5dc..9654b700 100644
+--- a/app/src/locales/de/translation.json
++++ b/app/src/locales/de/translation.json
+@@ -321,6 +321,8 @@
+     "linked_hide": "Ohne"
+   },
+   "event_detail": {
++    "copy_summary": "Zusammenfassung kopieren",
++    "summary_copied": "Kopiert",
+     "event_id": "Ereignis ID",
+     "date": "Datum",
+     "time": "Zeit",
+diff --git a/app/src/locales/en/translation.json b/app/src/locales/en/translation.json
+index df2fe1d8..32e7657b 100644
+--- a/app/src/locales/en/translation.json
++++ b/app/src/locales/en/translation.json
+@@ -321,6 +321,8 @@
+     "linked_hide": "Hide"
+   },
+   "event_detail": {
++    "copy_summary": "Copy summary",
++    "summary_copied": "Copied",
+     "event_id": "Event ID",
+     "date": "Date",
+     "time": "Time",
+diff --git a/app/src/locales/es/translation.json b/app/src/locales/es/translation.json
+index 6c973686..b464d468 100644
+--- a/app/src/locales/es/translation.json
++++ b/app/src/locales/es/translation.json
+@@ -321,6 +321,8 @@
+     "linked_hide": "Ocultar"
+   },
+   "event_detail": {
++    "copy_summary": "Copiar resumen",
++    "summary_copied": "Copiado",
+     "event_id": "ID de Evento",
+     "date": "Fecha",
+     "time": "Hora",
+diff --git a/app/src/locales/fa/translation.json b/app/src/locales/fa/translation.json
+index a9ecb338..38d298c5 100644
+--- a/app/src/locales/fa/translation.json
++++ b/app/src/locales/fa/translation.json
+@@ -321,6 +321,8 @@
+     "linked_hide": "مخفی"
+   },
+   "event_detail": {
++    "copy_summary": "کپی خلاصه",
++    "summary_copied": "کپی شد",
+     "event_id": "شناسه رویداد",
+     "date": "تاریخ",
+     "time": "زمان",
+diff --git a/app/src/locales/fr/translation.json b/app/src/locales/fr/translation.json
+index 58903981..e781e74b 100644
+--- a/app/src/locales/fr/translation.json
++++ b/app/src/locales/fr/translation.json
+@@ -321,6 +321,8 @@
+     "linked_hide": "Masquer"
+   },
+   "event_detail": {
++    "copy_summary": "Copier le résumé",
++    "summary_copied": "Copié",
+     "event_id": "ID Événement",
+     "date": "Date",
+     "time": "Heure",
+diff --git a/app/src/locales/it/translation.json b/app/src/locales/it/translation.json
+index 4f17897a..3b4fa353 100644
+--- a/app/src/locales/it/translation.json
++++ b/app/src/locales/it/translation.json
+@@ -321,6 +321,8 @@
+     "linked_hide": "Nascondi"
+   },
+   "event_detail": {
++    "copy_summary": "Copia riepilogo",
++    "summary_copied": "Copiato",
+     "event_id": "ID evento",
+     "date": "Data",
+     "time": "Ora",
+diff --git a/app/src/locales/ru/translation.json b/app/src/locales/ru/translation.json
+index 78d71978..ba31b8ce 100644
+--- a/app/src/locales/ru/translation.json
++++ b/app/src/locales/ru/translation.json
+@@ -337,6 +337,8 @@
+     "linked_hide": "Скрыть"
+   },
+   "event_detail": {
++    "copy_summary": "Копировать сводку",
++    "summary_copied": "Скопировано",
+     "event_id": "ID события",
+     "date": "Дата",
+     "time": "Время",
+diff --git a/app/src/locales/zh/translation.json b/app/src/locales/zh/translation.json
+index 985f23ac..8fa821a6 100644
+--- a/app/src/locales/zh/translation.json
++++ b/app/src/locales/zh/translation.json
+@@ -321,6 +321,8 @@
+     "linked_hide": "隐藏"
+   },
+   "event_detail": {
++    "copy_summary": "复制摘要",
++    "summary_copied": "已复制",
+     "event_id": "事件 ID",
+     "date": "日期",
+     "time": "时间",
+diff --git a/app/src/pages/EventDetail.tsx b/app/src/pages/EventDetail.tsx
+index 0b8357a2..844183d0 100644
+--- a/app/src/pages/EventDetail.tsx
++++ b/app/src/pages/EventDetail.tsx
+@@ -37,10 +37,11 @@ import { EventFrameCarousel } from '../components/events/EventFrameCarousel';
+ import { TagChip } from '../components/events/TagChip';
+ import { EventContextButton } from '../components/events/context/EventContextButton';
+ import type { EventContextHistoryState } from '../stores/eventContext';
+-import { ArrowLeft, Calendar, Clock, HardDrive, AlertTriangle, Download, Archive, ArchiveRestore, Video, Star, Timer, Tag, ChevronLeft, ChevronRight, ChevronsUpDown, Loader2, ListVideo } from 'lucide-react';
++import { ArrowLeft, Calendar, Clock, HardDrive, AlertTriangle, Download, Archive, ArchiveRestore, Video, Star, Timer, Tag, ChevronLeft, ChevronRight, ChevronsUpDown, Loader2, ListVideo, Copy } from 'lucide-react';
+ import { getEventCauseIcon } from '../lib/event/event-icons';
+ import { getObjectClassIconFromList } from '../lib/event/object-class-icons';
+ import { useDateTimeFormat } from '../hooks/useDateTimeFormat';
++import { useEventSummary } from '../hooks/useEventSummary';
+ import { useTvMode } from '../hooks/useTvMode';
+ import { Platform } from '../lib/platform';
+ import { downloadEventVideo } from '../services/download';
+@@ -242,6 +243,19 @@ export default function EventDetail() {
+ 
+   const eventTags = id ? getTagsForEvent(id) : [];
+ 
++  const summary = useEventSummary(event, monitorData?.Monitor.Name);
++  const handleCopySummary = useCallback(async () => {
++    try {
++      await navigator.clipboard.writeText(summary);
++      toast.success(t('event_detail.summary_copied'));
++    } catch (error) {
++      // Clipboard access can be denied (permissions, insecure origin).
++      log.eventDetail('Could not copy the event summary', LogLevel.WARN, {
++        error: error instanceof Error ? error.message : String(error),
++      });
++    }
++  }, [summary, t]);
++
+   const handleFavoriteToggle = useCallback(() => {
+     if (ownerProfile && event) {
+       toggleFavorite(ownerProfile.id, event.Event.Id);
+@@ -682,6 +696,17 @@ export default function EventDetail() {
+               <Download className="h-4 w-4" />
+             </Button>
+           )}
++          <Button
++            variant="outline"
++            size="icon"
++            className="h-8 w-8 sm:h-9 sm:w-9"
++            onClick={handleCopySummary}
++            title={t('event_detail.copy_summary')}
++            aria-label={t('event_detail.copy_summary')}
++            data-testid="copy-summary-button"
++          >
++            <Copy className="h-4 w-4" />
++          </Button>
+         </div>
+       </div>
+       )}

@@ -1,0 +1,228 @@
+diff --git a/app/src/components/monitors/MonitorCard.tsx b/app/src/components/monitors/MonitorCard.tsx
+index 52fc0898..ded24af2 100644
+--- a/app/src/components/monitors/MonitorCard.tsx
++++ b/app/src/components/monitors/MonitorCard.tsx
+@@ -28,6 +28,7 @@ import { getMonitorRunState, monitorDotColor } from '../../lib/monitor/monitor-s
+ import { useAuthSlice } from '../../stores/auth';
+ import { useOpenMonitorEvents } from '../../hooks/useOpenMonitorEvents';
+ import { useMonitorMuted } from '../../hooks/useMonitorMuted';
++import { useMonitorHourlyEventCounts } from '../../hooks/useMonitorHourlyEventCounts';
+ import { MonitorInfoPopover } from './MonitorInfoPopover';
+ 
+ interface MonitorCardComponentProps extends MonitorCardProps {
+@@ -73,6 +74,7 @@ function MonitorCardComponent({
+   const resolvedFit = (objectFit === 'flex' ? 'cover' : (objectFit ?? 'cover')) as 'contain' | 'cover' | 'fill' | 'none' | 'scale-down';
+   const [protocol, setProtocol] = useState('MJPEG');
+   const [isMuted, setMuted] = useMonitorMuted(ownerProfile?.id, monitor.Id);
++  const hourlyCount = useMonitorHourlyEventCounts(profileId).counts[monitor.Id];
+   const runState = getMonitorRunState(monitor, status, zmVersion);
+   const isRTC = monitor.Go2RTCEnabled === true && !!ownerProfile?.go2rtcUrl;
+   const aspectRatio = getMonitorAspectRatio(monitor.Width, monitor.Height, monitor.Orientation);
+@@ -191,6 +193,12 @@ function MonitorCardComponent({
+             <span>{status?.CaptureFPS || '0'} FPS</span>
+             <span>&middot;</span>
+             <span data-testid="monitor-resolution">{monitor.Width}x{monitor.Height}</span>
++            {hourlyCount !== undefined && (
++              <>
++                <span>&middot;</span>
++                <span data-testid="monitor-hourly-events">{t('monitors.events_last_hour', { value: hourlyCount })}</span>
++              </>
++            )}
+             {monitor.Controllable === '1' && (
+               <>
+                 <span>&middot;</span>
+@@ -320,6 +328,9 @@ function MonitorCardComponent({
+               <span data-testid="monitor-resolution">
+                 {monitor.Width}x{monitor.Height}
+               </span>
++              {hourlyCount !== undefined && (
++                <span data-testid="monitor-hourly-events">{t('monitors.events_last_hour', { value: hourlyCount })}</span>
++              )}
+               {monitor.Controllable === '1' && (
+                 <span className="flex items-center gap-1 text-blue-600 dark:text-blue-400">
+                   <Activity className="h-3 w-3" />
+diff --git a/app/src/components/monitors/__tests__/MonitorCard.test.tsx b/app/src/components/monitors/__tests__/MonitorCard.test.tsx
+index 33211bc9..94c90cb6 100644
+--- a/app/src/components/monitors/__tests__/MonitorCard.test.tsx
++++ b/app/src/components/monitors/__tests__/MonitorCard.test.tsx
+@@ -1,5 +1,7 @@
+ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
+-import { render, screen } from '@testing-library/react';
++import { render as rtlRender, screen } from '@testing-library/react';
++import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
++import type { ReactElement, ReactNode } from 'react';
+ import userEvent from '@testing-library/user-event';
+ import { toast } from 'sonner';
+ 
+@@ -15,6 +17,16 @@ import type { Monitor, MonitorStatus } from '../../../api/types';
+ import { seedProfiles, resetProfileFixture, makeProfile } from '../../../tests/profile-fixture';
+ import { resetFakeStoreGates } from '../../../tests/fake-store-gates';
+ 
++// The card reads its hourly event count through React Query.
++function render(ui: ReactElement) {
++  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
++  return rtlRender(ui, {
++    wrapper: ({ children }: { children: ReactNode }) => (
++      <QueryClientProvider client={client}>{children}</QueryClientProvider>
++    ),
++  });
++}
++
+ const OTHER_PROFILE_ID = asProfileId('other-profile');
+ 
+ vi.mock('../LiveMonitorPlayer', () => ({
+diff --git a/app/src/hooks/useMonitorHourlyEventCounts.ts b/app/src/hooks/useMonitorHourlyEventCounts.ts
+new file mode 100644
+index 00000000..4f2f57fb
+--- /dev/null
++++ b/app/src/hooks/useMonitorHourlyEventCounts.ts
+@@ -0,0 +1,39 @@
++/**
++ * How many events each monitor recorded in the last hour, for one profile.
++ *
++ * One consoleEvents request per profile, shared by every card of that
++ * profile through the query key. `profileId` is the card's owning profile in
++ * All mode; without it the current profile answers.
++ */
++import { useMemo } from 'react';
++import { useQuery } from '@tanstack/react-query';
++import { getConsoleEvents } from '../api/events';
++import { getSession, getCurrentSession } from '../services/sessions';
++import type { ProfileId } from '../api/types';
++import { useProfileById } from './useCurrentProfile';
++import { useAuthSlice } from '../stores/auth';
++import { useBandwidthSettings } from './useBandwidthSettings';
++import { queryKeys } from '../lib/query/query-keys';
++
++export function useMonitorHourlyEventCounts(profileId?: ProfileId | null): { counts: Record<string, number> } {
++  const { profile } = useProfileById(profileId);
++  const effectiveProfileId = profile?.id;
++  const isAuthenticated = useAuthSlice(effectiveProfileId ?? null).isAuthenticated;
++  const bandwidth = useBandwidthSettings();
++
++  const { data } = useQuery({
++    queryKey: queryKeys.monitorHourlyEventCounts(effectiveProfileId),
++    queryFn: () => {
++      const session = profileId ? getSession(profileId) : getCurrentSession();
++      return getConsoleEvents(session.client, '1 hour');
++    },
++    enabled: !!effectiveProfileId && isAuthenticated,
++    refetchInterval: bandwidth.monitorNewEventsInterval,
++  });
++
++  const counts = useMemo(
++    () => Object.fromEntries((data ?? []).map(({ monitorId, count }) => [monitorId, count])),
++    [data]
++  );
++  return { counts };
++}
+diff --git a/app/src/lib/query/query-keys.ts b/app/src/lib/query/query-keys.ts
+index 1070e5d4..f6f07e30 100644
+--- a/app/src/lib/query/query-keys.ts
++++ b/app/src/lib/query/query-keys.ts
+@@ -123,6 +123,9 @@ export const queryKeys = {
+     monitorId: string,
+     since: string | null
+   ) => ['monitor-events-since', profileId, monitorId, since] as const,
++  /** Per-monitor event counts for the last hour (monitor cards). */
++  monitorHourlyEventCounts: (profileId: MaybeProfileId) =>
++    ['monitor-hourly-event-counts', profileId] as const,
+   /** All monitor-events-since queries. Domain prefix for invalidation. */
+   monitorEventsSinceAll: (profileId: MaybeProfileId) =>
+     ['monitor-events-since', profileId] as const,
+diff --git a/app/src/locales/de/translation.json b/app/src/locales/de/translation.json
+index 9756c5dc..c3ff7432 100644
+--- a/app/src/locales/de/translation.json
++++ b/app/src/locales/de/translation.json
+@@ -112,6 +112,7 @@
+     "no_recent_events": "Keine aktuellen Ereignisse"
+   },
+   "monitors": {
++    "events_last_hour": "Letzte Stunde: {{value}}",
+     "title": "Kameras",
+     "count_one": "{{count}} Kamera",
+     "count_other": "{{count}} Kameras",
+diff --git a/app/src/locales/en/translation.json b/app/src/locales/en/translation.json
+index df2fe1d8..5ea8eab6 100644
+--- a/app/src/locales/en/translation.json
++++ b/app/src/locales/en/translation.json
+@@ -112,6 +112,7 @@
+     "no_recent_events": "No recent events"
+   },
+   "monitors": {
++    "events_last_hour": "Last hour: {{value}}",
+     "title": "Monitors",
+     "count_one": "{{count}} monitor",
+     "count_other": "{{count}} monitors",
+diff --git a/app/src/locales/es/translation.json b/app/src/locales/es/translation.json
+index 6c973686..5da7bae0 100644
+--- a/app/src/locales/es/translation.json
++++ b/app/src/locales/es/translation.json
+@@ -112,6 +112,7 @@
+     "no_recent_events": "No hay eventos recientes"
+   },
+   "monitors": {
++    "events_last_hour": "Última hora: {{value}}",
+     "title": "Cámaras",
+     "count_one": "{{count}} cámara",
+     "count_other": "{{count}} cámaras",
+diff --git a/app/src/locales/fa/translation.json b/app/src/locales/fa/translation.json
+index a9ecb338..53661e1b 100644
+--- a/app/src/locales/fa/translation.json
++++ b/app/src/locales/fa/translation.json
+@@ -112,6 +112,7 @@
+     "no_recent_events": "رویداد اخیری وجود ندارد"
+   },
+   "monitors": {
++    "events_last_hour": "ساعت گذشته: {{value}}",
+     "title": "مانیتورها",
+     "count_one": "{{count}} مانیتور",
+     "count_other": "{{count}} مانیتور",
+diff --git a/app/src/locales/fr/translation.json b/app/src/locales/fr/translation.json
+index 58903981..1523da3e 100644
+--- a/app/src/locales/fr/translation.json
++++ b/app/src/locales/fr/translation.json
+@@ -112,6 +112,7 @@
+     "no_recent_events": "Aucun événement récent"
+   },
+   "monitors": {
++    "events_last_hour": "Dernière heure : {{value}}",
+     "title": "Caméras",
+     "count_one": "{{count}} caméra",
+     "count_other": "{{count}} caméras",
+diff --git a/app/src/locales/it/translation.json b/app/src/locales/it/translation.json
+index 4f17897a..e06df0cf 100644
+--- a/app/src/locales/it/translation.json
++++ b/app/src/locales/it/translation.json
+@@ -112,6 +112,7 @@
+     "no_recent_events": "Nessun evento recente"
+   },
+   "monitors": {
++    "events_last_hour": "Ultima ora: {{value}}",
+     "title": "Monitor",
+     "count_one": "{{count}} monitor",
+     "count_other": "{{count}} monitor",
+diff --git a/app/src/locales/ru/translation.json b/app/src/locales/ru/translation.json
+index 78d71978..e045278d 100644
+--- a/app/src/locales/ru/translation.json
++++ b/app/src/locales/ru/translation.json
+@@ -112,6 +112,7 @@
+     "no_recent_events": "Нет недавних событий"
+   },
+   "monitors": {
++    "events_last_hour": "За час: {{value}}",
+     "title": "Мониторы",
+     "count_one": "{{count}} монитор",
+     "count_few": "{{count}} монитора",
+diff --git a/app/src/locales/zh/translation.json b/app/src/locales/zh/translation.json
+index 985f23ac..cb38248f 100644
+--- a/app/src/locales/zh/translation.json
++++ b/app/src/locales/zh/translation.json
+@@ -112,6 +112,7 @@
+     "no_recent_events": "没有最近的事件"
+   },
+   "monitors": {
++    "events_last_hour": "过去一小时：{{value}}",
+     "title": "监控",
+     "count_one": "{{count}} 个监控",
+     "count_other": "{{count}} 个监控",

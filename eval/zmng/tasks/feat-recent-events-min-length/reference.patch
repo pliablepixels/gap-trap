@@ -1,0 +1,260 @@
+diff --git a/app/src/components/settings/EventsPlaybackSection.tsx b/app/src/components/settings/EventsPlaybackSection.tsx
+index 6afd1ee8..9680c572 100644
+--- a/app/src/components/settings/EventsPlaybackSection.tsx
++++ b/app/src/components/settings/EventsPlaybackSection.tsx
+@@ -18,7 +18,7 @@ import { EventContextControls } from '../events/context/EventContextControls';
+ import type { Profile } from '../../api/types';
+ import type { ProfileSettings } from '../../stores/settings';
+ import { EVENT_CONTEXT, EVENTS_AUTO_REFRESH, MONITOR_DETAIL_RECENT_EVENTS } from '../../lib/zmninja-ng-constants';
+-import { clampRecentEventsCount } from '../../lib/monitor/monitor-recent-events';
++import { clampMinEventLengthSeconds, clampRecentEventsCount } from '../../lib/monitor/monitor-recent-events';
+ import { clampAutoRefreshSeconds } from '../../lib/event/auto-refresh';
+ 
+ type Update = <K extends keyof ProfileSettings>(key: K, value: ProfileSettings[K]) => void;
+@@ -194,6 +194,28 @@ export function EventsPlaybackSection({
+             </div>
+           </div>
+ 
++          {/* Recent events: minimum length */}
++          <SettingsRow>
++            <RowLabel
++              label={t('settings.monitor_recent_events_min_length')}
++              desc={t('settings.monitor_recent_events_min_length_desc')}
++            />
++            <div className="flex items-center gap-2">
++              <Input
++                id="monitor-recent-events-min-length"
++                type="number"
++                min={0}
++                max={MONITOR_DETAIL_RECENT_EVENTS.maxMinLengthSeconds}
++                step="1"
++                value={settings.recentEventsMinLengthSeconds}
++                onChange={(e) => update('recentEventsMinLengthSeconds', clampMinEventLengthSeconds(e.target.value))}
++                className="w-24"
++                data-testid="settings-monitor-recent-events-min-length"
++              />
++              <span className="text-xs text-muted-foreground">{t('settings.seconds')}</span>
++            </div>
++          </SettingsRow>
++
+           {/* Nearby events: label and controls are one row, so a search for
+               either keeps both. */}
+           <div>
+diff --git a/app/src/hooks/useMonitorRecentEvents.ts b/app/src/hooks/useMonitorRecentEvents.ts
+index 12802f38..c75de147 100644
+--- a/app/src/hooks/useMonitorRecentEvents.ts
++++ b/app/src/hooks/useMonitorRecentEvents.ts
+@@ -41,6 +41,7 @@ export function useMonitorRecentEvents(monitorId: string, profileId?: ProfileId)
+   const bandwidth = useBandwidthSettings();
+ 
+   const count = clampRecentEventsCount(selectionSettings.monitorDetailRecentEventsCount);
++  const minLength = selectionSettings.recentEventsMinLengthSeconds;
+   const hiddenList = settings.monitorDetailRecentEventsHidden;
+   const hidden = isMonitorRecentEventsHidden(hiddenList, monitorId);
+ 
+@@ -54,7 +55,10 @@ export function useMonitorRecentEvents(monitorId: string, profileId?: ProfileId)
+     refetchInterval: hidden ? false : bandwidth.monitorRecentEventsInterval,
+   });
+ 
+-  const events = useMemo(() => (data?.events ?? []).slice(0, count), [data?.events, count]);
++  const events = useMemo(
++    () => (data?.events ?? []).filter((e) => minLength === 0 || Number(e.Event.Length) >= minLength).slice(0, count),
++    [data?.events, count, minLength]
++  );
+ 
+   const toggleHidden = () => {
+     if (!effectiveProfileId) return;
+diff --git a/app/src/lib/monitor/monitor-recent-events.ts b/app/src/lib/monitor/monitor-recent-events.ts
+index 6a4a8825..88ebf907 100644
+--- a/app/src/lib/monitor/monitor-recent-events.ts
++++ b/app/src/lib/monitor/monitor-recent-events.ts
+@@ -11,6 +11,13 @@ export function clampRecentEventsCount(n: number): number {
+   return Math.min(maxCount, Math.max(minCount, Math.round(n)));
+ }
+ 
++/** Whole seconds in 0..maxMinLengthSeconds; anything unreadable is 0 (show all). */
++export function clampMinEventLengthSeconds(n: unknown): number {
++  const value = Number(n);
++  if (!Number.isFinite(value)) return 0;
++  return Math.min(MONITOR_DETAIL_RECENT_EVENTS.maxMinLengthSeconds, Math.max(0, Math.round(value)));
++}
++
+ export function isMonitorRecentEventsHidden(hidden: string[], monitorId: string): boolean {
+   return hidden.includes(monitorId);
+ }
+diff --git a/app/src/lib/zmninja-ng-constants.ts b/app/src/lib/zmninja-ng-constants.ts
+index dc5db86e..eb623aef 100644
+--- a/app/src/lib/zmninja-ng-constants.ts
++++ b/app/src/lib/zmninja-ng-constants.ts
+@@ -393,6 +393,8 @@ export const MONITOR_DETAIL_RECENT_EVENTS = {
+   defaultCount: 20,
+   minCount: 1,
+   maxCount: 50,
++  /** Upper bound for the minimum-length filter, in seconds. */
++  maxMinLengthSeconds: 600,
+ } as const;
+ 
+ /**
+diff --git a/app/src/locales/de/translation.json b/app/src/locales/de/translation.json
+index 9756c5dc..8f4ef469 100644
+--- a/app/src/locales/de/translation.json
++++ b/app/src/locales/de/translation.json
+@@ -534,6 +534,8 @@
+     "event_limit_tip": "Höhere Limits können die Leistung beeinträchtigen",
+     "monitor_recent_events_count": "Letzte Ereignisse",
+     "monitor_recent_events_count_desc": "Anzahl der Ereignisse unter dem Livebild",
++    "monitor_recent_events_min_length": "Minimale Ereignislänge",
++    "monitor_recent_events_min_length_desc": "Kürzere Ereignisse in der Liste der letzten Ereignisse ausblenden (0 zeigt alle)",
+     "dashboard_settings": "Dashboard-Einstellungen",
+     "dashboard_settings_desc": "Dashboard-Widgets konfigurieren",
+     "bandwidth_mode": "Bandbreitenmodus",
+diff --git a/app/src/locales/en/translation.json b/app/src/locales/en/translation.json
+index df2fe1d8..3810aaef 100644
+--- a/app/src/locales/en/translation.json
++++ b/app/src/locales/en/translation.json
+@@ -534,6 +534,8 @@
+     "event_limit_tip": "Higher limits may affect performance",
+     "monitor_recent_events_count": "Recent events on monitor",
+     "monitor_recent_events_count_desc": "How many recent events to show under the live view",
++    "monitor_recent_events_min_length": "Minimum event length",
++    "monitor_recent_events_min_length_desc": "Leave shorter events out of the recent events list (0 shows all)",
+     "dashboard_settings": "Dashboard Settings",
+     "dashboard_settings_desc": "Configure dashboard widgets",
+     "bandwidth_mode": "Bandwidth Mode",
+diff --git a/app/src/locales/es/translation.json b/app/src/locales/es/translation.json
+index 6c973686..e64a049d 100644
+--- a/app/src/locales/es/translation.json
++++ b/app/src/locales/es/translation.json
+@@ -534,6 +534,8 @@
+     "event_limit_tip": "Límites más altos pueden afectar el rendimiento",
+     "monitor_recent_events_count": "Eventos recientes",
+     "monitor_recent_events_count_desc": "Cuántos eventos mostrar bajo la vista en vivo",
++    "monitor_recent_events_min_length": "Duración mínima del evento",
++    "monitor_recent_events_min_length_desc": "Omitir eventos más cortos en la lista de eventos recientes (0 muestra todos)",
+     "dashboard_settings": "Configuración del Panel",
+     "dashboard_settings_desc": "Configurar widgets del panel",
+     "bandwidth_mode": "Modo de Ancho de Banda",
+diff --git a/app/src/locales/fa/translation.json b/app/src/locales/fa/translation.json
+index a9ecb338..030a36d0 100644
+--- a/app/src/locales/fa/translation.json
++++ b/app/src/locales/fa/translation.json
+@@ -534,6 +534,8 @@
+     "event_limit_tip": "محدودیت بالاتر ممکن است روی عملکرد تأثیر بگذارد",
+     "monitor_recent_events_count": "رویدادهای اخیر روی مانیتور",
+     "monitor_recent_events_count_desc": "چند رویداد اخیر زیر نمای زنده نشان داده شود",
++    "monitor_recent_events_min_length": "حداقل طول رویداد",
++    "monitor_recent_events_min_length_desc": "رویدادهای کوتاه‌تر در فهرست رویدادهای اخیر نمایش داده نمی‌شوند (۰ همه را نشان می‌دهد)",
+     "dashboard_settings": "تنظیمات داشبورد",
+     "dashboard_settings_desc": "پیکربندی ویجت‌های داشبورد",
+     "bandwidth_mode": "حالت پهنای باند",
+diff --git a/app/src/locales/fr/translation.json b/app/src/locales/fr/translation.json
+index 58903981..eb1ce644 100644
+--- a/app/src/locales/fr/translation.json
++++ b/app/src/locales/fr/translation.json
+@@ -534,6 +534,8 @@
+     "event_limit_tip": "Des limites plus élevées peuvent affecter les performances",
+     "monitor_recent_events_count": "Événements récents",
+     "monitor_recent_events_count_desc": "Nombre d'événements sous la vue en direct",
++    "monitor_recent_events_min_length": "Durée minimale d'événement",
++    "monitor_recent_events_min_length_desc": "Masquer les événements plus courts dans la liste des événements récents (0 affiche tout)",
+     "dashboard_settings": "Paramètres du tableau de bord",
+     "dashboard_settings_desc": "Configurer les widgets du tableau de bord",
+     "bandwidth_mode": "Mode de bande passante",
+diff --git a/app/src/locales/it/translation.json b/app/src/locales/it/translation.json
+index 4f17897a..887a0c8b 100644
+--- a/app/src/locales/it/translation.json
++++ b/app/src/locales/it/translation.json
+@@ -534,6 +534,8 @@
+     "event_limit_tip": "Limiti più elevati possono influire sulle prestazioni",
+     "monitor_recent_events_count": "Eventi recenti del monitor",
+     "monitor_recent_events_count_desc": "Quanti eventi recenti mostrare sotto la vista live",
++    "monitor_recent_events_min_length": "Durata minima evento",
++    "monitor_recent_events_min_length_desc": "Escludi gli eventi più brevi dall'elenco degli eventi recenti (0 mostra tutti)",
+     "dashboard_settings": "Impostazioni dashboard",
+     "dashboard_settings_desc": "Configura i widget del dashboard",
+     "bandwidth_mode": "Modalità larghezza di banda",
+diff --git a/app/src/locales/ru/translation.json b/app/src/locales/ru/translation.json
+index 78d71978..5f4e8b48 100644
+--- a/app/src/locales/ru/translation.json
++++ b/app/src/locales/ru/translation.json
+@@ -550,6 +550,8 @@
+     "event_limit_tip": "Большие значения могут повлиять на производительность",
+     "monitor_recent_events_count": "Недавние события на мониторе",
+     "monitor_recent_events_count_desc": "Сколько последних событий отображать в режиме прямой трансляции",
++    "monitor_recent_events_min_length": "Минимальная длина события",
++    "monitor_recent_events_min_length_desc": "Скрывать более короткие события в списке последних событий (0 показывает все)",
+     "dashboard_settings": "Настройки панели",
+     "dashboard_settings_desc": "Настройка виджетов панели",
+     "bandwidth_mode": "Режим трафика",
+diff --git a/app/src/locales/zh/translation.json b/app/src/locales/zh/translation.json
+index 985f23ac..627b4b53 100644
+--- a/app/src/locales/zh/translation.json
++++ b/app/src/locales/zh/translation.json
+@@ -534,6 +534,8 @@
+     "event_limit_tip": "更高的限制可能会影响性能",
+     "monitor_recent_events_count": "最近事件数",
+     "monitor_recent_events_count_desc": "实时画面下方显示的事件数量",
++    "monitor_recent_events_min_length": "最短事件时长",
++    "monitor_recent_events_min_length_desc": "在最近事件列表中隐藏更短的事件（0 表示全部显示）",
+     "dashboard_settings": "仪表板设置",
+     "dashboard_settings_desc": "配置仪表板小部件",
+     "bandwidth_mode": "带宽模式",
+diff --git a/app/src/pages/__tests__/Settings.test.tsx b/app/src/pages/__tests__/Settings.test.tsx
+index fb765bb3..ecbc1692 100644
+--- a/app/src/pages/__tests__/Settings.test.tsx
++++ b/app/src/pages/__tests__/Settings.test.tsx
+@@ -241,6 +241,7 @@ describe('Settings Page', () => {
+       eventVideoAutoplay: 'settings-event-autoplay-switch',
+       eventPlaybackFullscreen: 'settings-event-fullscreen-switch',
+       monitorDetailRecentEventsCount: 'settings-monitor-recent-events-count',
++      recentEventsMinLengthSeconds: 'settings-monitor-recent-events-min-length',
+       eventContext: 'event-context-window-30',
+       eventContextReplayTiles: 'settings-replay-tiles-12',
+       bandwidthMode: 'settings-bandwidth-mode-switch',
+diff --git a/app/src/stores/settings-scope.ts b/app/src/stores/settings-scope.ts
+index 7a48eb76..0875614e 100644
+--- a/app/src/stores/settings-scope.ts
++++ b/app/src/stores/settings-scope.ts
+@@ -36,6 +36,7 @@ export const SELECTION_SCOPED_SETTINGS = [
+   'eventVideoAutoplay',
+   'eventPlaybackFullscreen',
+   'monitorDetailRecentEventsCount',
++  'recentEventsMinLengthSeconds',
+   'eventContext',
+   'eventContextReplayTiles',
+   'bandwidthMode',
+diff --git a/app/src/stores/settings.ts b/app/src/stores/settings.ts
+index 607d0055..9f5fce6b 100644
+--- a/app/src/stores/settings.ts
++++ b/app/src/stores/settings.ts
+@@ -1,4 +1,5 @@
+ import { clampAutoRefreshSeconds } from '../lib/event/auto-refresh';
++import { clampMinEventLengthSeconds } from '../lib/monitor/monitor-recent-events';
+ import { create } from 'zustand';
+ import { persist } from 'zustand/middleware';
+ import type { Layout, Layouts } from 'react-grid-layout';
+@@ -168,6 +169,8 @@ export interface ProfileSettings {
+   monitorDetailRecentEventsCount: number;
+   /** Monitor IDs whose recent-events list is collapsed/hidden on the detail page. */
+   monitorDetailRecentEventsHidden: string[];
++  /** Recent-events list skips events shorter than this many seconds; 0 shows all. */
++  recentEventsMinLengthSeconds: number;
+   // Per-group live montage layout state. Key = group ID or ALL_GROUPS_KEY.
+   montageByGroup: Record<string, MontageGroupLayout>;
+   // Per-group event montage state (column count). Key = group ID or ALL_GROUPS_KEY.
+@@ -491,6 +494,7 @@ export const DEFAULT_SETTINGS: ProfileSettings = {
+   eventsAutoRefreshSeconds: 0,
+   monitorDetailRecentEventsCount: 20,
+   monitorDetailRecentEventsHidden: [],
++  recentEventsMinLengthSeconds: 0,
+   montageByGroup: {},
+   eventMontageByGroup: {},
+   montageIsFullscreen: false,
+@@ -672,6 +676,7 @@ export function mergeProfileSettings(raw: Partial<ProfileSettings> | undefined):
+     merged.eventContextReplayTiles = DEFAULT_SETTINGS.eventContextReplayTiles;
+   }
+   merged.eventsAutoRefreshSeconds = clampAutoRefreshSeconds(merged.eventsAutoRefreshSeconds);
++  merged.recentEventsMinLengthSeconds = clampMinEventLengthSeconds(merged.recentEventsMinLengthSeconds);
+   coerceAllModePerformance(merged, DEFAULT_SETTINGS);
+   coerceEventContext(merged, DEFAULT_SETTINGS);
+   return merged;

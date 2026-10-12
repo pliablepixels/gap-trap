@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Summarise eval/results/<arm>.jsonl: one row per arm, then hidden pass
-// rate per task and arm.
-//   node eval/report.mjs
+// Summarise <results>/<arm>.jsonl: one row per arm, then hidden pass
+// rate per task and arm. The results folder defaults to eval/results.
+//   node eval/report.mjs [results-dir]
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
-const dir = path.join(import.meta.dirname, 'results');
+const dir = process.argv[2] ?? path.join(import.meta.dirname, 'results');
 const arms = ['baseline', 'gaptrap'];
 const runs = arms.flatMap((arm) => {
   const file = path.join(dir, `${arm}.jsonl`);
