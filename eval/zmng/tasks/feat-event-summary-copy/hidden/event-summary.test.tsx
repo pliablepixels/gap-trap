@@ -22,13 +22,18 @@ const event = {
 
 // task.md says `useEventSummary(event, monitorName)` without saying whether
 // `event` is the page's EventData or its inner Event, so either shape passes.
+// A hook typed for the inner Event either throws on EventData or reads no
+// StartDateTime off it and returns ''; both mean "try the inner shape".
 function summary(monitorName: string) {
+  let line = '';
   try {
-    return renderHook(() => useEventSummary(event, monitorName)).result.current;
+    line = renderHook(() => useEventSummary(event, monitorName)).result.current;
   } catch {
-    const inner = event.Event as unknown as EventData;
-    return renderHook(() => useEventSummary(inner, monitorName)).result.current;
+    line = '';
   }
+  if (line) return line;
+  const inner = event.Event as unknown as EventData;
+  return renderHook(() => useEventSummary(inner, monitorName)).result.current;
 }
 
 afterEach(() => {

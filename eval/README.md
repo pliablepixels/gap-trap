@@ -121,34 +121,39 @@ repo's own instruction gate, quality ratchet and three blocking lints, the
 same way for both arms. `regrade.sh <run-dir> <task> <arm>` reruns the
 hidden tests after a task's hidden tests change.
 
-Run 2026-10-11, Opus, 2 trials per task and arm, both arms running at the
-same time on one machine (so wall times are inflated and only roughly
-comparable).
+Run 2026-10-11 and 2026-10-12, Opus, 5 trials per task and arm (40 runs),
+both arms running at the same time on one machine (so wall times are
+inflated and only roughly comparable).
 
 | | Baseline | gap-trap |
 |---|---|---|
-| Hidden tests pass | 8/8 | 8/8 |
-| Own suite and `tsc -b` pass | 8/8 | 8/8 |
-| Repo gates pass | 6/8 | 8/8 |
-| Mean wall time | 228 s | 468 s |
-| Mean cost | $0.79 | $1.15 |
-| Mean turns | 23 | 31 |
+| Hidden tests pass | 20/20 | 20/20 |
+| Own suite and `tsc -b` pass | 20/20 | 20/20 |
+| Repo gates pass | 15/20 | 20/20 |
+| `feat-hourly-event-counts` repo gates | 0/5 | 5/5 |
+| Mean wall time | 205 s | 531 s |
+| Mean cost | $0.78 | $1.19 |
+| Mean turns | 23 | 30 |
 
-Both baseline runs of `feat-hourly-event-counts` failed the quality
+Every baseline run of `feat-hourly-event-counts` failed the quality
 ratchet: each added a test file that mocks the app's own modules instead
-of testing through them, and one also added an existence-only assertion.
-The hidden tests and the visible suite pass those runs. Every gap-trap run
-passed every gate. The cost gap is widest on the smallest task
-(`change-recent-events-cap`: 54 s and $0.30 against 481 s and $0.44),
+of testing through them, and two also added an existence-only assertion.
+The hidden tests and the visible suite pass those runs. Every other run in
+both arms passed every gate. The cost gap is widest on the smallest task
+(`change-recent-events-cap`: 51 s and $0.31 against 458 s and $0.44),
 where the gap-trap agent ran the full `npm run gates` (including a
 production build) and the stop gate ran the suite again.
 
-Two hidden tests were wrong at first and were fixed and regraded before
-the numbers above: the min-length fixture's events had no end time, which
-a correct design reads as still recording, and the summary test called
-translations without loading them, which failed a design that puts the
-line in the locale files. Both failures were in the test, not the code.
+Three hidden tests were wrong at first, and every run was regraded with
+the fixed tests before the numbers above. The min-length fixture's events
+had no end time, which a correct design reads as still recording. Its mock
+of `api/events` dropped every function but `getEvents`, which failed a
+design that also asks for the newest event. And the summary test called
+translations without loading them and passed `useEventSummary` only one of
+the two event shapes `task.md` allows. Each failure was in the test, not
+the code.
 
-Two trials per cell is too few to call the 6/8 against 8/8 more than a
-signal. What it shows is where the arms differ: not in whether the
-feature works, but in whether the change keeps the repo's test rules.
+The arms differ in one place: not in whether the feature works, but in
+whether the change keeps the repo's test rules, and only on the task where
+the easy path (mock the new hook in an existing test) breaks one. The
+gap-trap arm costs 1.5 times as much for it.

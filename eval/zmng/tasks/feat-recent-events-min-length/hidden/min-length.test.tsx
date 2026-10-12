@@ -4,8 +4,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 
 // Honors any numeric length-like filter the hook passes, so filtering on the
-// server (a new EventFilters field) and filtering in the hook both pass.
-vi.mock('../api/events', () => ({
+// server (a new EventFilters field) and filtering in the hook both pass. The
+// rest of the module stays real, with the newest-event probe answered here,
+// so a hook that also asks for the monitor's newest event still works.
+vi.mock('../api/events', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/events')>()),
+  getMonitorEventsSince: vi.fn(async () => ({ count: 4, newest: '2025-01-01 10:00:00' })),
   getEvents: vi.fn(async (_c: unknown, _p: unknown, filters: Record<string, unknown> = {}) => {
     const all = [
       { Event: { Id: '1', Length: '1.5', StartDateTime: '2025-01-01 10:00:00', EndDateTime: '2025-01-01 10:01:00' } },
