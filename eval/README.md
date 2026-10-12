@@ -110,8 +110,12 @@ against a local clone of `~/fiddle/zmNinjaNg` (`ZMNG_REPO` and `ZMNG_REF`
 change it), a React app of about 1,400 files whose unit suite runs 4,900
 tests. That repo already uses gap-trap, so the baseline arm removes
 `AGENTS.md`, `AGENTS.project.md`, `CLAUDE.md`, `agents/`, `.husky/`, the
-instruction gate test, and the quality ratchet test. The gaptrap arm keeps
-all of it and adds the stop gate, which runs `vitest run` and `tsc -b`.
+instruction gate test, and the quality ratchet test. The existing arm is
+the repo as it is. The gaptrap arm is the existing arm plus this branch:
+the stop gate (related tests, the instruction gate, the ratchet and
+`tsc -b`, skipped on a tree unchanged since a green run) and the new P3
+wording, which says to run the stop gate per commit and `npm run gates`
+once before push.
 `zmng/tasks/README.md` lists the tasks. Results go to `zmng/results/`, so
 the report is `node eval/report.mjs eval/zmng/results`.
 
@@ -121,28 +125,44 @@ repo's own instruction gate, quality ratchet and three blocking lints, the
 same way for both arms. `regrade.sh <run-dir> <task> <arm>` reruns the
 hidden tests after a task's hidden tests change.
 
-Run 2026-10-11 and 2026-10-12, Opus, 5 trials per task and arm (40 runs),
-both arms running at the same time on one machine (so wall times are
-inflated and only roughly comparable).
+Run 2026-10-11 and 2026-10-12, Opus, 5 trials per task and arm (60 runs).
+Existing and gaptrap ran at the same time on one machine, so their wall
+times compare with each other; baseline ran in an earlier batch.
 
-| | Baseline | gap-trap |
+| | Baseline | Existing | gaptrap |
+|---|---|---|---|
+| Hidden tests pass | 20/20 | 20/20 | 20/20 |
+| Own suite and `tsc -b` pass | 20/20 | 20/20 | 19/20 |
+| Repo gates pass | 15/20 | 20/20 | 20/20 |
+| `feat-hourly-event-counts` repo gates | 0/5 | 5/5 | 5/5 |
+| Mean wall time | 205 s | 430 s | 427 s |
+| Mean cost | $0.78 | $1.24 | $1.25 |
+| Mean turns | 23 | 31 | 33 |
+
+Per task, existing against gaptrap:
+
+| Task | Existing | gaptrap |
 |---|---|---|
-| Hidden tests pass | 20/20 | 20/20 |
-| Own suite and `tsc -b` pass | 20/20 | 20/20 |
-| Repo gates pass | 15/20 | 20/20 |
-| `feat-hourly-event-counts` repo gates | 0/5 | 5/5 |
-| Mean wall time | 205 s | 531 s |
-| Mean cost | $0.78 | $1.19 |
-| Mean turns | 23 | 30 |
+| `change-recent-events-cap` | 305 s, $0.43 | 169 s, $0.41 |
+| `feat-event-summary-copy` | 433 s, $1.42 | 330 s, $1.16 |
+| `feat-hourly-event-counts` | 569 s, $1.93 | 732 s, $2.23 |
+| `feat-recent-events-min-length` | 412 s, $1.20 | 478 s, $1.21 |
 
 Every baseline run of `feat-hourly-event-counts` failed the quality
 ratchet: each added a test file that mocks the app's own modules instead
 of testing through them, and two also added an existence-only assertion.
-The hidden tests and the visible suite pass those runs. Every other run in
-both arms passed every gate. The cost gap is widest on the smallest task
-(`change-recent-events-cap`: 51 s and $0.31 against 458 s and $0.44),
-where the gap-trap agent ran the full `npm run gates` (including a
-production build) and the stop gate ran the suite again.
+The hidden tests and the visible suite pass those runs. The existing arm
+already catches this, so the repo's own gap-trap accounts for the gate
+gap, and this branch adds no gate passes on these tasks. The one gaptrap
+own-suite failure is a timer in `download.test.ts` firing after teardown;
+all 4,915 tests passed in that run and in two reruns of the same diff.
+
+What this branch changes is time. It is 45% faster on the one-line task
+and 24% faster on the summary task, and slower on the two larger ones.
+Overall cost is the same. An earlier gaptrap version, whose stop gate ran
+the full suite and whose P3 still said to run `npm run gates` per commit,
+averaged 531 s and $1.19, and 458 s on the one-line task
+(`zmng/results/gaptrap-v1.jsonl`).
 
 Three hidden tests were wrong at first, and every run was regraded with
 the fixed tests before the numbers above. The min-length fixture's events
@@ -153,7 +173,6 @@ translations without loading them and passed `useEventSummary` only one of
 the two event shapes `task.md` allows. Each failure was in the test, not
 the code.
 
-The arms differ in one place: not in whether the feature works, but in
-whether the change keeps the repo's test rules, and only on the task where
-the easy path (mock the new hook in an existing test) breaks one. The
-gap-trap arm costs 1.5 times as much for it.
+None of this measures the PR-time gates (tamper, dependency,
+acceptance trace, flake), the agent loop or build mode, which only act on
+a pull request.

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Run the agent on eval tasks in one arm and record the results.
-#   sh eval/run.sh <baseline|gaptrap> [task-id...] [--trials N]
+#   sh eval/run.sh <baseline|gaptrap|existing> [task-id...] [--trials N]
 # Each run costs real agent tokens. EVAL_MODEL picks the model (the CLI's
 # default when unset); EVAL_CLAUDE_FLAGS adds flags to the claude call;
 # EVAL_TIMEOUT_S caps one agent run (default 1800 seconds);
@@ -14,14 +14,14 @@ case ${EVAL_SUITE:-todo-api} in
   *) echo "unknown EVAL_SUITE: $EVAL_SUITE" >&2; exit 2 ;;
 esac
 usage() {
-  echo "usage: sh eval/run.sh <baseline|gaptrap> [task-id...] [--trials N]" >&2
+  echo "usage: sh eval/run.sh <baseline|gaptrap|existing> [task-id...] [--trials N]" >&2
   exit 2
 }
 
 [ $# -ge 1 ] || usage
 arm=$1
 shift
-case $arm in baseline | gaptrap) ;; *) usage ;; esac
+case $arm in baseline | gaptrap | existing) ;; *) usage ;; esac
 trials=1
 tasks=
 while [ $# -gt 0 ]; do

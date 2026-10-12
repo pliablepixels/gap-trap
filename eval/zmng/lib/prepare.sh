@@ -5,7 +5,8 @@
 # with its history, which one of the repo's own tests reads, and links its
 # app/node_modules, so the source repo needs one install.
 # The baseline arm loses the gap-trap instructions and the instruction gate.
-# The gaptrap arm keeps them and gains the stop gate.
+# The existing arm is the repo as it is, with the gap-trap it already has.
+# The gaptrap arm adds this branch's changes: the stop gate and P3.
 set -eu
 eval_dir=$(cd "$(dirname "$0")/../.." && pwd)
 arm=$1
@@ -20,7 +21,9 @@ git -C "$dir" checkout -q -B main "${ZMNG_REF:-HEAD}"
 git -C "$dir" remote remove origin
 ln -s "$repo/app/node_modules" "$dir/app/node_modules"
 cd "$dir"
-if [ "$arm" = baseline ]; then
+if [ "$arm" = existing ]; then
+  :
+elif [ "$arm" = baseline ]; then
   # The instruction gate and the quality ratchet (which reads the glossary)
   # go with the instructions.
   rm -rf AGENTS.md AGENTS.project.md CLAUDE.md agents .husky \
@@ -63,7 +66,7 @@ git config user.name eval
 git config user.email eval@example.invalid
 printf 'app/node_modules\n' >> .git/info/exclude
 git add -A
-git commit -qm "chore: workspace setup"
+git commit -q --allow-empty -m "chore: workspace setup"
 # Branch off the arm's commit with main as its upstream, so the stop gate
 # counts only the agent's work.
 git checkout -qb gt/eval --track main

@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 const dir = process.argv[2] ?? path.join(import.meta.dirname, 'results');
-const arms = ['baseline', 'gaptrap'];
+const arms = ['baseline', 'existing', 'gaptrap'];
 const runs = arms.flatMap((arm) => {
   const file = path.join(dir, `${arm}.jsonl`);
   if (!existsSync(file)) return [];
