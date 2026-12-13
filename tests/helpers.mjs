@@ -87,3 +87,30 @@ export function run(cmd, args, options = {}) {
 }
 
 export const sh = (script, args, options) => run('sh', [script, ...args], options);
+
+/**
+ * Run a workflow script (gap-trap/workflows/*.js) with stub agents. Claude
+ * Code's Workflow tool supplies agent(), parallel(), phase(), and log(); here
+ * `replies` maps an agent label to the value it returns, or to a list of
+ * values used in turn, and `defaults` fills in the labels a test leaves out
+ * (a `:<n>` suffix is ignored there). Returns the script's result and the
+ * agents it started, in order.
+ */
+export async function runWorkflow(file, args, replies = {}, defaults = {}) {
+  const source = readFileSync(file, 'utf8').replace('export const meta', 'const meta');
+  const AsyncFunction = (async () => {}).constructor;
+  const body = new AsyncFunction('agent', 'parallel', 'phase', 'log', 'args', source);
+  const calls = [];
+  const logs = [];
+  const turn = {};
+  const agent = async (prompt, opts = {}) => {
+    calls.push({ label: opts.label, prompt, opts });
+    const reply = opts.label in replies ? replies[opts.label] : defaults[opts.label.replace(/:\d+$/, '')];
+    if (!Array.isArray(reply)) return reply;
+    turn[opts.label] = (turn[opts.label] ?? -1) + 1;
+    return reply[Math.min(turn[opts.label], reply.length - 1)];
+  };
+  const parallel = (thunks) => Promise.all(thunks.map((t) => t().catch(() => null)));
+  const result = await body(agent, parallel, () => {}, (m) => logs.push(m), args);
+  return { result, logs, labels: calls.map((c) => c.label), calls };
+}
