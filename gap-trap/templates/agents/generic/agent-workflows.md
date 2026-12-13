@@ -43,9 +43,10 @@ named fleet.
 - Implementation delegates to subagents by default: the orchestrator's
   context stays clean for briefs, report verdicts, and review decisions,
   and an orchestrator that edits files skips its own review structure.
-  Exception: a trivial gate-covered edit (single file, no judgment, a gate
-  proves the result) costs more to brief than to make; edit it directly
-  and run its gate.
+  Exception: a change `scripts/scope.sh` routes as `docs` or `small`, or
+  a trivial gate-covered edit (single file, no judgment, a gate proves the
+  result), costs more to brief than to make; edit it directly and run its
+  gate.
 - Let the harness decide how many agents run and when they parallelize.
   Choose what each dispatch is for; do not choreograph counts.
 

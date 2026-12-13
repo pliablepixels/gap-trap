@@ -160,7 +160,8 @@ References: `templates/gates/ratchet.mjs` (Node) and
 
 ## PR body check
 
-Spec: a CI job on same-repo, non-bot PRs. Fails when `## Acceptance`
+Spec: a CI job on same-repo, non-bot PRs. A docs-only PR (`scope.sh`
+tier `docs`) skips it, since P1 asks no issue of one. Fails when `## Acceptance`
 has no content after stripping HTML comments. On a `feat` title, fails
 when `## Spec` has no content. The template is
 `templates/pull_request_template.md`. The check lives in a script the
@@ -282,16 +283,67 @@ judges it several times on the new code.
 
 Reference: `templates/gates/flake-check.sh`.
 
+## Docs gate
+
+Spec: for a range that holds a `feat` or `fix` (a commit subject, or the
+PR title) and changes code, require a changed documentation file, or a
+`## Docs` section with content in the PR body, or a `Docs:` trailer on a
+commit in the range. Test files and docs are not code, so a test-only or
+docs-only range passes. The gate for P10. It cannot judge whether the
+right doc changed; the Standards review does that.
+
+Reference: `templates/gates/docs-gate.sh`, called by the `docs` job in
+`templates/gates/github-ci.yml`.
+
+## Scope
+
+Spec: a router, not a gate; it fails no change. For a range it prints a
+tier, a risk, and one line per build step: `run`, or `skip` with the
+reason. Tiers: `docs` when only documentation changed; `full` when the
+tamper gate has findings, a dependency manifest or a human-only path
+changed, or the code files or code lines pass `GT_SMALL_FILES` (5) or
+`GT_SMALL_LINES` (150), tests and docs not counted; `small` otherwise.
+Playbooks under `agents/` never count as docs. Risk is `high` for the
+first three causes only, so size changes the route and not who merges.
+`--tier <name>` prints a tier's route with no range, for the start of a
+build run. In CI it writes `tier` and `risk` as step outputs and the
+route to the job summary. Build mode, the `pr-acceptance` job, and the
+agent loop all read it, so the steps a change gets are defined once.
+Set the two limits from the repo's own history: the size under which
+its past changes needed no second look.
+
+Reference: `templates/gates/scope.sh`. The tamper gate protects it.
+
+## Run ledger
+
+Spec: not a gate. `add field=value ...` appends one tab-separated line
+per build or review run to `gap-trap-runs.tsv` in the git directory:
+time, head, mode, issue or PR, tier, risk, status, the step a stopped
+run stopped at, the gates that went red, the two review finding counts,
+and the must-fix findings. `summary [--since <date>]` counts runs by
+mode, status, and tier, stops by step, reds by gate, and lists the
+findings. The file is shared by the clone's worktrees and never
+committed, so it adds no diff and records stopped runs too. `GT_LEDGER`
+moves it to a shared path. Refine reads it (refine.md, the run ledger
+step).
+
+Reference: `templates/gates/run-ledger.sh`.
+
 ## Agent loop
+
+Optional. Build mode already reviews each change and queues its merge
+from the author's machine; install the loop when that machine should not
+hold the only lock.
 
 Spec: three CI jobs for PRs that agents open. Review runs the Standards
 and Spec reviews in two fresh contexts and fails on a FAIL verdict, so
-it can be required. Fix answers a red CI run on the PR's branch, at most
+it can be required; a failed review labels the PR `needs-human`, and a
+`docs` tier PR skips the review. Fix answers a red CI run on the PR's branch, at most
 three times (counted by `Autofix-Attempt:` trailers), under the same
 limits as a person: no gate, baseline, or test edits. Merge queues
-`gh pr merge --auto` when the change is low risk (review PASS, tamper
-gate clean, no new dependency, no path in `GT_HUMAN_PATHS`) and labels
-everything else `needs-human`. The merge job checks `allow_auto_merge`
+`gh pr merge --auto` when `scope.sh` prints `risk low` (tamper gate
+clean, no dependency manifest changed, no path in `GT_HUMAN_PATHS`) and
+labels a `risk high` PR `needs-human`. The merge job checks `allow_auto_merge`
 first, because `--auto` with it off merges at once.
 
 Reference: `templates/gates/agent-loop.yml` (GitHub Actions,

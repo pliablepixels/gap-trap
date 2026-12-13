@@ -55,14 +55,16 @@ tier; docs reference IDs, never copied text.
   validated once against raw output.
 - P7. Finish the requested behavior. Materially different UX options need
   approval before choosing.
-- P8. Never merge to the default branch without approval, except the
-  agent loop's auto-merge of a low-risk PR: review PASS, tamper gate
-  clean, no new dependency, no human-only path. Gate: branch protection
+- P8. Never merge to the default branch without approval, except a
+  queued auto-merge of a low-risk PR: review passed (a docs-only PR has
+  no review), tamper gate clean, no new dependency, no human-only path. Gate: branch protection
   with required checks and code-owner review.
 - P10. Docs move with behavior: user docs for changed behavior, developer
   docs and call flows for new APIs, components, hooks, and utilities. All
   prose reads like a developer explaining to a colleague: no marketing
-  language, filler, headline headings, aphorisms, or news cadence.
+  language, filler, headline headings, aphorisms, or news cadence. Gate:
+  the docs gate fails a `feat` or `fix` that changes code with no doc
+  change and no stated reason.
 
 ## Code
 

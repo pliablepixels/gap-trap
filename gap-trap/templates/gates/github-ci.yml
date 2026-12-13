@@ -1,7 +1,7 @@
 # Reference CI for the gap-trap gates (GitHub Actions). ADAPT: the install
 # and test commands, the working directory, and the Node setup if the repo
 # is not Node. Make `gates`, `proven-red`, `pr-acceptance`, `dependencies`,
-# and `tamper` required checks in branch protection; a check nobody requires is advice.
+# `docs`, and `tamper` required checks in branch protection; a check nobody requires is advice.
 # Secret scanning and SAST are not jobs here: on GitHub turn on secret
 # scanning with push protection and CodeQL default setup (setup does it
 # with `gh api`); elsewhere add gitleaks and semgrep jobs.
@@ -22,7 +22,9 @@ concurrency:
 jobs:
   # P1: the body quotes the issue's acceptance lines, which the Spec review
   # axis judges the diff against. A feat PR also names its spec. Fork PRs
-  # and bots are exempt.
+  # and bots are exempt. A docs-only PR (scope.sh tier `docs`) is exempt too,
+  # because AGENTS.md P1 lets it land without an issue. scope.sh writes the
+  # PR's route to the job summary.
   pr-acceptance:
     runs-on: ubuntu-latest
     if: >-
@@ -33,13 +35,21 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Scope
+        id: scope
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: sh scripts/scope.sh "$BASE" "$HEAD"
       - name: PR body has acceptance lines, and a spec on a feat
+        if: steps.scope.outputs.tier != 'docs'
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: sh scripts/pr-body-check.sh
       # Each [A<n>] acceptance line names a test this PR adds or changes.
       - name: Acceptance lines trace to tests
+        if: steps.scope.outputs.tier != 'docs'
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
           BASE: ${{ github.event.pull_request.base.sha }}
@@ -62,6 +72,24 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: sh scripts/dependency-gate.sh "$BASE" "$HEAD"
+
+  # P10: a feat or fix that changes code changes a doc with it, or explains
+  # why not under a '## Docs' heading in the PR body. Bots are not exempt: a
+  # job skipped by `if:` reads as passing, and an agent's GitHub App is a bot.
+  docs:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Docs move with behavior
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: sh scripts/docs-gate.sh "$BASE" "$HEAD"
 
   # Gates, baselines, configs, instruction files, deleted tests, skip markers,
   # and weakened assertions fail unless the `gate-change-approved` label is on

@@ -45,16 +45,37 @@ or the full history the first time. Run the probes in
 | One-off fix, no reusable fact | skip |
 | Fix predates the rule that now covers it | already handled; list it |
 
-## 5. Cost
+## 5. Run ledger
+
+`sh scripts/run-ledger.sh summary --since <date of that commit>`. It
+holds what build and review runs caught before merge, which no commit
+shows. An empty ledger is a finding for the report, not a proposal. For
+each signal, read the runs behind it before proposing:
+
+| Signal | Verdict |
+|---|---|
+| One kind of review finding in 3+ runs | a script can likely check it: gate candidate (M1), or a contract Never line |
+| One gate red in most runs, fixed each time | the rule is unclear where the agent reads it, or the gate fires late: reword the rule or move the check into the stop gate |
+| One gate red and the run stopped there, 2+ times | the gate may be wrong: reproduce one failure by hand (M2) |
+| Runs stopping at one step, 3+ times | that step's brief or precondition, not the code |
+| `full` tier for changes whose reviews found nothing | the size limits in `scripts/scope.sh` are too tight |
+| `small` tier runs whose review found must-fix defects | the limits are too loose, or a path belongs in `GT_HUMAN_PATHS` |
+
+Quote the ledger lines as the evidence. The ledger is local to the
+clone, so say how many runs it holds; under ten is too few to delete a
+rule on.
+
+## 6. Cost
 
 Rules load into every session. For each rule, find the incident it
-prevented (domain-context, history). None found: propose deletion.
+prevented (domain-context, history) or the runs its gate went red in
+(the run ledger). Neither found: propose deletion.
 Duplicate facts across files: keep one home. Gates that overlap (two
 tests on one invariant): keep one. Report the words removed against the
 words added; the PR should not grow the always-loaded files without a
 gate to show for it.
 
-## 6. Propose
+## 7. Propose
 
 One PR: instruction edits, new gates proven red, baseline updates,
 domain entries verbatim with hashes. Commit message includes

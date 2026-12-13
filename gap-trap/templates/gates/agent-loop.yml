@@ -1,10 +1,16 @@
-# Agent loop for gap-trap build runs (GitHub Actions), reference. Three jobs:
-#   review  two reviews in two fresh contexts (Standards, Spec); a FAIL
-#           verdict fails the job, so it can be a required check.
+# Agent loop for gap-trap build runs (GitHub Actions), reference. Optional:
+# build mode reviews each change and queues its merge without it. Three jobs:
+#   review  two reviews in two fresh contexts (Standards, Spec). A FAIL
+#           verdict fails the job and labels the PR needs-human, so the job
+#           can be a required check. A docs-only PR (scope.sh tier `docs`)
+#           skips the review and passes.
 #   fix     answers a red CI run on an agent's PR (a `gt/` branch, which
 #           build mode creates), at most three times.
-#   merge   queues auto-merge for low-risk PRs; everything else is labelled
-#           needs-human (reference/build.md, step 7; AGENTS.md P8).
+#   merge   queues auto-merge for PRs scope.sh calls low risk and labels
+#           high-risk PRs needs-human (reference/build.md, merge;
+#           AGENTS.md P8). scope.sh has two risk levels, low and high.
+# In both jobs scope.sh writes the PR's route to the job summary: the steps
+# that run, the steps skipped, and the reason for each skip.
 #
 # Needs: secret ANTHROPIC_API_KEY; secret GT_PUSH_TOKEN (a fine-grained token
 # or GitHub App token with contents:write), because a push made with
@@ -13,7 +19,9 @@
 # because `gh pr merge --auto` falls back to an immediate merge without it.
 # Make `review` a required check, or a FAIL verdict only cancels auto-merge
 # and a person can still merge past it.
-# ADAPT: the CI workflow name in `workflows:`, GT_HUMAN_PATHS, the model.
+# ADAPT: the CI workflow name in `workflows:`, the model. The human-only
+# paths, and the file and line counts above which a change takes the full
+# route, are config in scripts/scope.sh.
 name: Agent loop
 
 on:
@@ -37,7 +45,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Scope
+        id: scope
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: sh scripts/scope.sh "$BASE" "$HEAD"
       - name: Standards and Spec review
+        if: steps.scope.outputs.tier != 'docs'
         uses: anthropics/claude-code-action@v1
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -51,17 +66,24 @@ jobs:
             Write the result to review.md, ending with exactly one line: `VERDICT: PASS` when neither list has a finding that must be fixed before merge, else `VERDICT: FAIL`.
             Post review.md as one PR comment with `gh pr comment --body-file review.md`.
       - name: Verdict
+        if: steps.scope.outputs.tier != 'docs'
         run: |
           test -f review.md || { echo "::error title=No review::the review wrote no review.md"; exit 2; }
           tail -n 1 review.md | grep -qx 'VERDICT: PASS' || { echo "::error title=Review failed::see the review comment on the PR"; exit 1; }
-      # An earlier push may have queued auto-merge. This step turns it off
-      # when the review fails, so the PR cannot merge once checks go green.
-      - name: Cancel a queued auto-merge
+      # An earlier push may have queued auto-merge. This step runs when the
+      # review or any earlier step fails. It turns auto-merge off, so the PR
+      # cannot merge once checks go green, and labels the PR needs-human.
+      # No job fixes a review finding, so without the label nobody knows
+      # the PR waits on them.
+      - name: Hand a failed review to a person
         if: failure()
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
-        run: gh pr merge "$PR" --disable-auto || true
+        run: |
+          gh pr merge "$PR" --disable-auto || true
+          gh label create needs-human --force >/dev/null 2>&1 || true
+          gh pr edit "$PR" --add-label needs-human
 
   fix:
     if: >-
@@ -147,19 +169,17 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
-          # ADAPT: paths that always need a person (auth, payments, migrations).
-          GT_HUMAN_PATHS: '(^|/)(auth|migrations?|payments?)/'
         run: |
-          high=''
-          sh scripts/tamper-gate.sh "$BASE" "$HEAD" >/dev/null || high="tamper gate"
-          # Same list as the dependency gate's MANIFEST_RE.
-          git diff --name-only "$BASE...$HEAD" | grep -Eq '(^|/)(package\.json|requirements[^/]*\.txt|pyproject\.toml|Pipfile|go\.mod|Cargo\.toml|Gemfile|pom\.xml|build\.gradle(\.kts)?|[^/]+\.csproj|composer\.json|Package\.swift)$' && high="${high:+$high, }dependency change"
-          git diff --name-only "$BASE...$HEAD" | grep -Eq "$GT_HUMAN_PATHS" && high="${high:+$high, }human path"
-          if [ -n "$high" ]; then
+          # scope.sh decides the risk. It is high when the tamper gate has
+          # findings, a dependency manifest changed, or a human-only path
+          # changed, and the route it prints names the cause.
+          route=$(sh scripts/scope.sh "$BASE" "$HEAD") || { printf '%s\n' "$route"; exit 1; }
+          printf '%s\n' "$route"
+          if printf '%s\n' "$route" | grep -qx 'scope: risk high'; then
             gh label create needs-human --force >/dev/null 2>&1 || true
             gh pr edit "$PR" --add-label needs-human
             gh pr merge "$PR" --disable-auto || true
-            echo "High risk ($high): left for a person."
+            echo "High risk: left for a person."
             exit 0
           fi
           [ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .allow_auto_merge)" = true ] || {

@@ -1,6 +1,6 @@
 ---
 name: gap-trap
-description: Use when asked to set up, install, or refine an agent quality framework in a repository (rules with gates, architecture contracts, proven-red tests, ratchets, playbooks), to build a feature or fix from a stated intent through those gates to a merged PR, or when the user says "gap-trap", "gap-trap setup", "gap-trap build", "gap-trap refine", "gate the rules", or "make the agents' code match the rules".
+description: Use when asked to set up, install, or refine an agent quality framework in a repository (rules with gates, architecture contracts, proven-red tests, ratchets, playbooks), to build a feature or fix from a stated intent through those gates to a merged PR, to review someone else's pull request with those gates, to update the gap-trap skill itself, or when the user says "gap-trap", "gap-trap setup", "gap-trap build", "gap-trap review", "gap-trap refine", "gap-trap update", "gate the rules", or "make the agents' code match the rules".
 ---
 
 # gap-trap
@@ -11,9 +11,13 @@ push, or a CI run when the rule breaks. A rule a script could check but
 that names no gate is a defect. The framework is the one described in
 `reference/framework.md`; read it before either mode.
 
-Three modes: `setup` builds the framework in a repo that has none.
+`update` replaces this skill with the current one from GitHub; it is
+the last section here and is not one of the four modes below.
+
+Four modes: `setup` builds the framework in a repo that has none.
 `build "<intent>"` takes what the user wants to a merged PR through the
-gates. `refine` audits a repo that has it and proposes the next rules and
+gates. `review <PR>` runs the gates and the two reviews over a PR someone
+else wrote, and reports. `refine` audits a repo that has it and proposes the next rules and
 gates from what broke. Bare `gap-trap` with no keyword means `setup` when the
 repo has no `AGENTS.project.md`, otherwise `refine`. A hand-written
 `AGENTS.md` or `CLAUDE.md` on its own is input to setup, not a sign the
@@ -35,7 +39,8 @@ and end the turn:
 > <model name>. Switch with `/model`, then run gap-trap again.
 
 Do not dispatch stronger subagents from a weaker orchestrator, start
-"the easy parts", or offer a lighter version.
+"the easy parts", or offer a lighter version. `update` is exempt: it
+runs one script and makes no judgment.
 
 ## setup
 
@@ -96,7 +101,9 @@ Do not dispatch stronger subagents from a weaker orchestrator, start
    diff.
 5. **Write the gates** from `reference/gates.md`, in the repo's own test
    runner and CI provider: the instruction gate, proven red, the PR body
-   check, the acceptance trace, the dependency gate, the tamper gate with
+   check, the acceptance trace, the dependency gate, the docs gate, the
+   scope script (set `GT_HUMAN_PATHS` in it from discovery's risky
+   modules), the run ledger script, the tamper gate with
    `CODEOWNERS` lines for its protected paths (the maintainer's login from
    `gh api user --jq .login`), the flake check, the stop gate wired
    through `templates/claude-settings.json` into `.claude/settings.json`
@@ -107,10 +114,12 @@ Do not dispatch stronger subagents from a weaker orchestrator, start
    parser, the API client); otherwise refine adds it after the first
    fix chain. When discovery found a way to run the app, write
    `agents/project/runtime.md` and the `up|url|logs|down` script it names;
-   otherwise leave it out and list it in the report. On GitHub, add
-   `templates/gates/agent-loop.yml` and turn on secret scanning and CodeQL
-   default setup (gates.md, Security scanning), and list the secrets and
-   repo settings the loop needs. Create the loop's labels with
+   otherwise leave it out and list it in the report. On GitHub, turn on
+   secret scanning and CodeQL default setup (gates.md, Security scanning)
+   and "Allow auto-merge". Add `templates/gates/agent-loop.yml` only when
+   the user asked in the confirm step for the review and the fixer to run
+   inside CI as well; it needs two secrets, and the report lists them.
+   Create the labels with
    `gh label create needs-human --force` and
    `gh label create gate-change-approved --force`, and set the
    `GT_APPROVERS` repo variable to the maintainer's login (`gh variable
@@ -156,11 +165,30 @@ not in `AGENTS*.md` or `agents/`.
 
 Follow `reference/build.md`. It needs the framework in place; without
 `AGENTS.project.md`, offer `setup` and stop. The user states the intent;
-the run writes acceptance lines with IDs, asks one round of questions
-only where an answer changes an acceptance line or touches a contract,
-then goes test first through the gates, two reviews, and the agent loop
-to a merge or a `needs-human` label. It never edits a gate, a baseline,
+`scripts/scope.sh` picks the steps from the change and the run prints
+each step as it starts. The run writes acceptance lines with IDs and
+asks one round of questions only where an answer changes an acceptance
+line or touches a contract. Then, when your tool list has `Workflow`
+(Claude Code), start `workflows/build.js` from this skill's directory
+with it: this section is the instruction to call that tool. With no
+`Workflow` tool, do the same steps yourself in the order `build.md`
+gives. Either way the change goes test first through the gates and a
+Standards and a Spec review to a queued merge or a `needs-human` label.
+A small change skips the plan; a docs-only change skips the issue, the
+tests, and the review. It never edits a gate, a baseline,
 or an instruction file to get green; it stops and reports instead.
+
+## review
+
+Follow `reference/review.md`. It needs the framework in place. Fetch the
+PR into a worktree, read its acceptance lines, and settle whether its
+code may run on this machine: a fork PR gets only the gates that read
+the diff. Then, when your tool list has `Workflow`, start
+`workflows/review.js` from this skill's directory with it (this section
+is the instruction to call that tool); otherwise run the checks and
+start the two reviewers yourself. Show the user the verdict, the route,
+each gate, and the findings under Standards and Spec. Post a comment
+only when asked. Never fix, push, approve, or merge.
 
 ## refine
 
@@ -182,3 +210,26 @@ adds gates.
 | Skipping the model gate because the repo is small | Discovery quality is the deliverable; the gate is first for a reason |
 | A build run that edits a gate or baseline to get green | Stop and report; the tamper gate fails it anyway |
 | Acceptance lines rewritten to match the code | A wrong line goes back to the user; the code moves, the line does not |
+
+## update
+
+`/gap-trap update` replaces this installed skill with the current one
+from GitHub. It changes no repository.
+
+1. Run `sh <this skill's directory>/update.sh --check` and show the user
+   the paths that differ. No difference: say the skill is current and
+   stop.
+2. A copy the user installed with the skills CLI updates with
+   `npx skills update gap-trap` instead, which keeps that tool's record
+   of the version. Any other copy: run `sh <this skill's
+   directory>/update.sh`. The script refuses a git checkout; there the
+   user runs `git pull`.
+3. Report the commit the script installed, and that it applies from the
+   next session: a harness loads its skills when a session starts.
+4. When the current repo has the framework, list each script under the
+   new `templates/gates/` with no counterpart under `scripts/` (a gate
+   added since setup ran, such as `scope.sh` or `docs-gate.sh`, which
+   `build` and `review` need). Offer to add them the way setup step 5
+   and 6 do: adapted, proven red, one commit each. The tamper gate
+   protects those paths, so the change lands through a PR a code owner
+   approves. Add nothing unasked.

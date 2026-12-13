@@ -13,6 +13,11 @@ review axis judges the diff against these lines. -->
 <!-- feat PRs only: link the spec, or one line saying why this feature needs
 none. -->
 
+## Docs
+
+<!-- Only when a feat or fix changes code and no documentation file: one
+line saying why no doc changes (P10). -->
+
 ## Dependencies
 
 <!-- Only when a dependency manifest changed: each new dependency, and why
@@ -21,3 +26,8 @@ the reuse ladder (C1) could not avoid it. -->
 ## Checks run
 
 <!-- The gates this change touched, and the full gate command before push. -->
+
+## Route
+
+<!-- The output of `sh scripts/scope.sh <fork-point> HEAD`: the tier, the
+risk, and each step as run or skipped. -->

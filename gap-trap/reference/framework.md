@@ -65,6 +65,8 @@ A gate fails a commit, a push, or a CI run. Kinds, cheapest first:
   no deleted or skipped tests, no dropped assertions, without code-owner
   approval. It keeps the other gates from being argued away.
 - **Dependency gate**: a manifest change needs a stated reason (C1).
+- **Docs gate**: a `feat` or `fix` that changes code changes a doc, or
+  states why none changes (P10).
 - **Flake check**: each changed test runs five times green at head.
 - **Stop gate**: a harness hook that blocks the agent from ending its
   turn while the covering gates are red. The only gate inside the loop
@@ -93,7 +95,11 @@ contract, or fact would have prevented. Action: the PR that fixes it
 also proposes the instruction edit, with the gate M1 requires. The
 maintainer merges or rejects it like any diff. Rules are removed the
 same way when they cost more than they catch. The `refine` mode is the
-periodic sweep for lessons nobody recorded at the time.
+periodic sweep for lessons nobody recorded at the time. It reads two
+records: the commit history, and the run ledger
+(`scripts/run-ledger.sh`), where each build and review run writes the
+gates that went red and the findings its reviews raised. A defect caught
+and fixed before merge appears only in the ledger.
 
 ## Context budget
 
@@ -110,12 +116,20 @@ answers: could a script check this instead?
 
 ## Build loop
 
-`gap-trap build "<intent>"` (`reference/build.md`) chains the pieces:
-intent to ID'd acceptance lines, one question round, tests first, the
-stop gate during work, local gates, two reviews, then CI's agent loop
-(`templates/gates/agent-loop.yml`) reviews, fixes red runs up to three
-times, and auto-merges only low-risk PRs. Anything else lands on a
-person with the evidence attached.
+`gap-trap build "<intent>"` (`reference/build.md`) chains the pieces.
+`scripts/scope.sh` picks the steps from the change (docs, small, or
+full) and prints each as run or skipped, so a typo skips the issue, the
+tests, and the review, and a small change skips the plan. The full
+route: intent to ID'd acceptance lines, one question round, a plan,
+tests first, the stop gate during work, the range gates, a Standards and
+a Spec review in fresh contexts, a PR, and a queued auto-merge for a
+low-risk change. Anything else lands on a person with the evidence
+attached. In Claude Code a workflow script (`workflows/build.js`) runs
+the steps after the questions: it starts each agent and writes each
+brief, so the author cannot skip or brief its own review. Other
+harnesses follow the same steps from `build.md`. The CI agent loop
+(`templates/gates/agent-loop.yml`) is an optional second review and
+fixer inside CI.
 
 ## Review
 
