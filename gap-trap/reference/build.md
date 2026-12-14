@@ -112,7 +112,11 @@ point to judge them against.
 ## implement
 
 Contracts are the only path; a change that needs a bypass stops and asks,
-it does not bypass. The stop gate blocks any agent from ending its turn
+it does not bypass. Before editing, count the code lines of each file the
+change adds to. A file within 40 lines of the C2 limit gets the new code in
+a new module from the start: the ratchet fails a file that crosses the
+limit only at the gates, after the code is written, and the move then
+costs a second pass. The stop gate blocks any agent from ending its turn
 over a red gate (`Stop` for the main agent, `SubagentStop` for
 subagents), so a report of "done" means its gates ran green, or that it
 was blocked three times and says so.

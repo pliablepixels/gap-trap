@@ -134,7 +134,7 @@ const WORK_STEPS = tier === 'docs'
   ? `- implement: make the documentation change.
 - gates: run \`sh scripts/stop-gate.sh\` before each commit.`
   : `- tests-first: one test or more per acceptance ID this task carries, the ID in the test name. Run them on the unchanged code and read the red: an assertion failure, not only a missing symbol. Commit them as \`test:\` before any implementation.
-- implement: the change, through the contracts in AGENTS.project.md.
+- implement: the change, through the contracts in AGENTS.project.md. First count the code lines of each file you will add to; a file within 40 lines of the C2 limit gets the new code in a new module, so the ratchet does not send the work back.
 - docs: update the docs this change makes wrong or incomplete (agents/project/documentation.md). When none change, put a \`Docs: none, <why>\` line in the commit message.
 - gates: run \`sh scripts/stop-gate.sh\` before each commit.`
 phase('work')
