@@ -65,6 +65,11 @@ tier; docs reference IDs, never copied text.
   language, filler, headline headings, aphorisms, or news cadence. Gate:
   the docs gate fails a `feat` or `fix` that changes code with no doc
   change and no stated reason.
+- P11. When `sh scripts/auto.sh status` prints `on`, a prompt from the
+  user that asks for a change to the repo runs as `gap-trap build`, and
+  one that asks for a look at a PR runs as `gap-trap review`. A question
+  gets an answer. A task a build or review run handed you is not a user
+  prompt. Gate: review; in Claude Code the prompt hook prints this.
 
 ## Code
 

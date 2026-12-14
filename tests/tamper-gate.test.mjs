@@ -65,6 +65,14 @@ describe('tamper-gate.sh', () => {
     assert.match(out, /::error title=Protected path changed::scripts\/scope\.sh/);
   });
 
+  it('protects the auto script, whose output the prompt hook hands to the agent', () => {
+    const dir = repo({ 'scripts/auto.sh': 'echo off\n' });
+    commit(dir, { 'scripts/auto.sh': 'echo on\n' }, 'chore: auto');
+    const { status, out } = gate(dir);
+    assert.equal(status, 1, out);
+    assert.match(out, /::error title=Protected path changed::scripts\/auto\.sh/);
+  });
+
   it('fails when a test file is deleted', () => {
     const dir = repo();
     commit(dir, { 'src/add.test.js': null }, 'chore: drop test');

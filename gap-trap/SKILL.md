@@ -1,6 +1,6 @@
 ---
 name: gap-trap
-description: Use when asked to set up, install, or refine an agent quality framework in a repository (rules with gates, architecture contracts, proven-red tests, ratchets, playbooks), to build a feature or fix from a stated intent through those gates to a merged PR, to review someone else's pull request with those gates, to update the gap-trap skill itself, or when the user says "gap-trap", "gap-trap setup", "gap-trap build", "gap-trap review", "gap-trap refine", "gap-trap update", "gate the rules", or "make the agents' code match the rules".
+description: Use when asked to set up, install, or refine an agent quality framework in a repository (rules with gates, architecture contracts, proven-red tests, ratchets, playbooks), to build a feature or fix from a stated intent through those gates to a merged PR, to review someone else's pull request with those gates, to update the gap-trap skill itself, or when the user says "gap-trap", "gap-trap setup", "gap-trap build", "gap-trap review", "gap-trap refine", "gap-trap update", "gap-trap on", "gap-trap off", "gate the rules", or "make the agents' code match the rules".
 ---
 
 # gap-trap
@@ -11,8 +11,9 @@ push, or a CI run when the rule breaks. A rule a script could check but
 that names no gate is a defect. The framework is the one described in
 `reference/framework.md`; read it before either mode.
 
-`update` replaces this skill with the current one from GitHub; it is
-the last section here and is not one of the four modes below.
+`update` replaces this skill with the current one from GitHub, and
+`on` / `off` make plain requests run as `build` or `review`; they are
+the last two sections here and are not among the four modes below.
 
 Four modes: `setup` builds the framework in a repo that has none.
 `build "<intent>"` takes what the user wants to a merged PR through the
@@ -39,8 +40,8 @@ and end the turn:
 > <model name>. Switch with `/model`, then run gap-trap again.
 
 Do not dispatch stronger subagents from a weaker orchestrator, start
-"the easy parts", or offer a lighter version. `update` is exempt: it
-runs one script and makes no judgment.
+"the easy parts", or offer a lighter version. `update`, `on`, and `off`
+are exempt: each runs one script and makes no judgment.
 
 ## setup
 
@@ -103,7 +104,8 @@ runs one script and makes no judgment.
    runner and CI provider: the instruction gate, proven red, the PR body
    check, the acceptance trace, the dependency gate, the docs gate, the
    scope script (set `GT_HUMAN_PATHS` in it from discovery's risky
-   modules), the run ledger script, the tamper gate with
+   modules), the run ledger script, the auto script with its prompt hook
+   from `templates/claude-settings.json`, the tamper gate with
    `CODEOWNERS` lines for its protected paths (the maintainer's login from
    `gh api user --jq .login`), the flake check, the stop gate wired
    through `templates/claude-settings.json` into `.claude/settings.json`
@@ -233,3 +235,22 @@ from GitHub. It changes no repository.
    and 6 do: adapted, proven red, one commit each. The tamper gate
    protects those paths, so the change lands through a PR a code owner
    approves. Add nothing unasked.
+
+## on / off
+
+`/gap-trap on` makes this clone run plain requests through the pipeline:
+a prompt that asks for a change runs as `build`, a prompt that asks for
+a look at a PR runs as `review`, and a question gets an answer.
+`/gap-trap off` ends that. The setting is per clone and is not
+committed.
+
+1. It needs the framework in place and `scripts/auto.sh`. Without
+   `AGENTS.project.md`, offer `setup` and stop. Without the script, or
+   without the `UserPromptSubmit` hook in `.claude/settings.json`, offer
+   to add both the way `update` step 4 adds a missing gate, and stop.
+2. Run `sh scripts/auto.sh on` or `sh scripts/auto.sh off` and show its
+   line. Bare `/gap-trap auto` runs `sh scripts/auto.sh status`.
+3. In Claude Code the hook prints the instruction before each prompt
+   from then on. A harness with no prompt hook relies on P11 in
+   `AGENTS.md`, where the agent checks the status itself; tell the user
+   that this is less reliable than the hook.

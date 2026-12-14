@@ -329,6 +329,28 @@ step).
 
 Reference: `templates/gates/run-ledger.sh`.
 
+## Auto mode
+
+Spec: not a gate. `on` writes the empty file `gap-trap-auto` in the git
+directory, `off` removes it, and `status` prints which. `hook` prints
+nothing when the flag is absent. When it is present, `hook` prints one
+instruction: a prompt that asks for a change runs as `build`, a prompt
+that asks for a look at a PR runs as `review`, and a question gets an
+answer. A Claude Code `UserPromptSubmit` hook runs `hook` before each
+prompt the user types, and its output goes to the agent with the prompt.
+The hook does not run for the task a run hands to a subagent, so a
+build does not start a second build. The flag is per clone, shared by
+its worktrees, and never committed. `hook` always exits 0, because a
+non-zero exit there would block the prompt.
+
+The model still decides whether a prompt asks for a change or asks a
+question. The instruction tells it to ask once when it cannot tell and
+to say in one line which it picked. A harness with no prompt hook has
+only P11 in `AGENTS.md`, where the agent runs `status` itself.
+
+Reference: `templates/gates/auto.sh`, wired by
+`templates/claude-settings.json`. The tamper gate protects it.
+
 ## Agent loop
 
 Optional. Build mode already reviews each change and queues its merge

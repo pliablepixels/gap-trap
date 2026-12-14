@@ -1,6 +1,13 @@
 {
   "model": "opus",
   "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          { "type": "command", "command": "sh \"$CLAUDE_PROJECT_DIR\"/scripts/auto.sh hook" }
+        ]
+      }
+    ],
     "Stop": [
       {
         "hooks": [

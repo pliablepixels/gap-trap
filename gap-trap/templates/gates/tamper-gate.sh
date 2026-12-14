@@ -27,7 +27,7 @@ set -u
 
 # ---- config ---------------------------------------------------------------
 # ADAPT: paths only a reviewed gate change may touch.
-PROTECTED_RE=${GT_PROTECTED:-'^scripts/[^/]*(gate|check|proven-red|ratchet|trace|mutation|scope)[^/]*$|(^|/)[^/]*-baseline\.json$|(^|/)\.ratchet-(baseline|counters)$|(^|/)\.mutation-targets$|^\.codex/|(^|/)(eslint\.config\.[cm]?[jt]s|\.eslintrc[^/]*|(vitest|vite|jest|playwright)\.config\.[cm]?[jt]s|tsconfig[^/]*\.json|package\.json|pyproject\.toml|pytest\.ini|setup\.cfg|tox\.ini|mypy\.ini|ruff\.toml|\.golangci\.ya?ml|Makefile)$|^\.github/workflows/|^AGENTS(\.project)?\.md$|(^|/)CLAUDE\.md$|^\.claude/settings\.json$|(^|/)CODEOWNERS$|^\.githooks/'}
+PROTECTED_RE=${GT_PROTECTED:-'^scripts/[^/]*(gate|check|proven-red|ratchet|trace|mutation|scope)[^/]*$|^scripts/auto\.sh$|(^|/)[^/]*-baseline\.json$|(^|/)\.ratchet-(baseline|counters)$|(^|/)\.mutation-targets$|^\.codex/|(^|/)(eslint\.config\.[cm]?[jt]s|\.eslintrc[^/]*|(vitest|vite|jest|playwright)\.config\.[cm]?[jt]s|tsconfig[^/]*\.json|package\.json|pyproject\.toml|pytest\.ini|setup\.cfg|tox\.ini|mypy\.ini|ruff\.toml|\.golangci\.ya?ml|Makefile)$|^\.github/workflows/|^AGENTS(\.project)?\.md$|(^|/)CLAUDE\.md$|^\.claude/settings\.json$|(^|/)CODEOWNERS$|^\.githooks/'}
 # ADAPT: which paths are test files.
 TEST_RE=${GT_TEST:-'(_test\.go|_test\.py|(^|/)test_[^/]+\.py|\.(test|spec)\.[cm]?[jt]sx?|_spec\.rb|_test\.rb|(^|/)test_[^/]+\.rb|Tests?\.(java|kt)|IT\.java|Tests?\.cs|_test\.rs|(^|/)tests/[^/]+\.rs)$'}
 # Added lines that switch a test off, or switch every other test off.

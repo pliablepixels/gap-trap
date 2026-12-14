@@ -156,6 +156,20 @@ findings, and posts a comment only when you ask. It never fixes, pushes,
 or merges. On a fork PR it runs only the gates that read the diff,
 because the others run the PR's tests on your machine.
 
+To skip the mode name on each request:
+
+```
+/gap-trap on
+```
+
+From then on, in that clone, a prompt that asks for a change runs as
+`build` and a prompt that asks for a look at a PR runs as `review`. A
+question still gets a plain answer. `/gap-trap off` ends it. In Claude
+Code a prompt hook does this (`scripts/auto.sh`); the model still
+decides whether a prompt asks for a change or asks a question, and it
+says which it picked. Codex has no prompt hook there, so the agent
+checks the setting itself from rule P11, which is less reliable.
+
 Later, after the first incidents or about once a month:
 
 ```
@@ -205,7 +219,7 @@ a tag marks a version rather than gating one.
 
 ```
 gap-trap/
-  SKILL.md          the skill: model gate, setup, build, review, refine, update
+  SKILL.md          the skill: model gate, setup, build, review, refine, update, on/off
   update.sh         replaces an installed copy with the one on GitHub
   reference/        the framework, discovery, gates, build, review, refine
   templates/        AGENTS.md, AGENTS.project.md, playbooks, gate scripts
