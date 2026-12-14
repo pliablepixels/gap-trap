@@ -13,8 +13,8 @@ Read before editing user or developer documentation.
 
 ## Style
 
-- Write and edit with the slop-mop skill. The rules below add what it does
-  not cover.
+- When the slop-mop skill is installed, write and edit with it. The rules
+  below add what it does not cover, and apply alone when it is absent.
 - Write like a developer explaining to a colleague. No headline-style
   headings ("The X", "A deep dive into Y") and no news-article cadence.
 - Examples must grep-hit the codebase unless marked simplified. Cite

@@ -53,8 +53,8 @@ are exempt: each runs one script and makes no judgment.
    goes and what gates it.
 2. **Confirm once.** Show the plan as a short list: the contracts you
    will write (at most six), the gates you will add, the test and lint
-   commands you found, the migrated-rules table, and where slop-mop
-   goes. A build, type check, or
+   commands you found, the migrated-rules table, and the slop-mop
+   question from step 3. A build, type check, or
    lint that is already red is the first item: setup fixes only what
    its own gate files need (a missing type package, a lockfile) and
    records the rest as a ratchet count or an out-of-scope entry. Name
@@ -66,16 +66,23 @@ are exempt: each runs one script and makes no judgment.
    recording that as an environment gap would have buried the bug and
    the contract that prevents it. Ask one round of questions, only about
    what discovery could not settle. Then proceed.
-3. **Install slop-mop.** `git clone https://github.com/pliablepixels/slop-mop.git`
-   into your scratch directory and copy `slop-mop/slop-mop` to the skills
-   directory of the harness you are running in (Claude Code:
-   `~/.claude/skills/`; Codex: `~/.agents/skills/`), skipping it if
-   present. It is not vendored into
-   the repo; the project rule in `AGENTS.project.md` requires it.
-   A harness loads its skill list when the session starts, so a skill
-   installed here is not available to the run that installed it: write
-   this run's prose from P10 in `AGENTS.md`, and tell the user in the
-   report that slop-mop applies from their next session.
+3. **Offer slop-mop.** slop-mop is a separate skill that holds the
+   prose rules. Setup installs it only when the user says yes in the
+   confirm step. When the skills directory of this harness (Claude Code:
+   `~/.claude/skills/`; Codex: `~/.agents/skills/`) already has it,
+   there is nothing to ask. Otherwise the confirm step asks one
+   question. It names the source,
+   `https://github.com/pliablepixels/slop-mop`, and says that the install
+   puts a second skill in the user's skills directory, outside this
+   repo, where every later session loads it. On yes, `git clone` that
+   repo into your scratch directory and copy `slop-mop/slop-mop` to the
+   skills directory. On no, or with no answer, install nothing: P10 in
+   `AGENTS.md` carries the prose rule, and the report gives the two
+   commands so the user can install it later. It is never vendored into
+   the repo. A harness loads its skill list when the session starts, so
+   a skill installed here is not available to the run that installed
+   it: write this run's prose from P10, and tell the user in the report
+   that slop-mop applies from their next session.
 4. **Write the instruction files** from `templates/`. `AGENTS.md` and
    `agents/generic/agent-workflows.md` are copied unchanged, with one
    exception: a rule whose gate cannot exist in this repo (I3's
@@ -141,7 +148,8 @@ are exempt: each runs one script and makes no judgment.
    loop are one commit each, after the gates they run. Do not push unless asked.
 7. **Report** what was written, the instruction word count against the
    budget, which contracts say `Gate: review` and why, whether this run
-   installed slop-mop and so it applies from the next session, any
+   installed slop-mop and so it applies from the next session (or the
+   commands to install it, when the user said no), any
    always-loaded file outside the repo whose prose style conflicts with
    the repo's (`~/.codex/AGENTS.md`, `~/.claude/CLAUDE.md`, a terse or
    compressed house style): name the file, and say that the repo's rule
@@ -207,7 +215,8 @@ adds gates.
 | A contract with a guessed symbol name | Every name in a `Path:` line is greppable in the tree; the instruction gate fails otherwise |
 | Writing ten contracts on day one | Start with the places that have one sanctioned path and a violation today; add the rest through refine |
 | A gate that passed on first run | Prove it red with a scratch violation first; a gate that never failed proves nothing |
-| Vendoring slop-mop into the repo | It installs per agent from its repo; the project rule requires it |
+| Vendoring slop-mop into the repo | It installs per agent from its repo, and only when the user says yes |
+| Installing slop-mop without asking | It is a second skill from another repo, loaded by every later session; the user decides |
 | Instruction prose polished for people | Agents read it. Statement, one-clause why, gate name |
 | Skipping the model gate because the repo is small | Discovery quality is the deliverable; the gate is first for a reason |
 | A build run that edits a gate or baseline to get green | Stop and report; the tamper gate fails it anyway |
@@ -216,8 +225,8 @@ adds gates.
 ## update
 
 `/gap-trap update` replaces this installed skill with the current one
-from GitHub, then updates slop-mop, the skill setup installs beside it.
-It changes no repository.
+from GitHub, then offers to update slop-mop when it is installed. It
+changes no repository.
 
 1. Run `sh <this skill's directory>/update.sh --check` and show the user
    the paths that differ. No difference: say the skill is current and
@@ -227,14 +236,16 @@ It changes no repository.
    of the version. Any other copy: run `sh <this skill's
    directory>/update.sh`. The script refuses a git checkout; there the
    user runs `git pull`.
-3. Update slop-mop. Find it in the skills directory of this harness
-   (Claude Code: `~/.claude/skills/slop-mop`; Codex:
+3. Offer to update slop-mop. Look for it in the skills directory of
+   this harness (Claude Code: `~/.claude/skills/slop-mop`; Codex:
    `~/.agents/skills/slop-mop`), which need not be the directory this
-   skill is in. Run `sh <that directory>/update.sh` and show its last
-   lines; it keeps the user's `personal.md`. A copy with no `update.sh`,
-   or no copy: install it the way setup step 3 does, and never overwrite
-   an existing `personal.md`. A failure here does not undo step 2;
-   report it.
+   skill is in. If it is there and has `update.sh`, ask before you run
+   it: say that the script downloads the current slop-mop files from
+   `https://github.com/pliablepixels/slop-mop` and keeps the user's
+   `personal.md`. On yes, run `sh <that directory>/update.sh` and show
+   its last lines. On no, skip it. If slop-mop is not installed, or its
+   copy has no `update.sh`, install nothing; say so in one line. A
+   failure here does not undo step 2; report it.
 4. Report the commit the script installed, and that it applies from the
    next session: a harness loads its skills when a session starts.
 5. When the current repo has the framework, list each script under the

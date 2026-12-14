@@ -104,7 +104,7 @@ file and symbol.
 
 Post nothing unless the user asked for the review to be posted. Then
 post it as one PR comment (`gh pr comment <n> --body-file <file>`),
-written with slop-mop and ending with the agent footer the project rules
+written to P10 (with slop-mop when it is installed) and ending with the agent footer the project rules
 give. Never `gh pr review --approve` and never `gh pr merge`: P8 leaves
 both to a person.
 

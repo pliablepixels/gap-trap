@@ -36,11 +36,13 @@ It sets up four things:
 | **Stop gate** | A harness hook that runs the gates covering the change when the agent tries to end its turn, and sends it back to work while one is red. |
 | **Tamper gate** | Fails a change that edits gates, baselines, or instruction files, deletes or skips tests, or drops assertions, unless a code owner approves. Without it an agent can make any other gate pass by weakening it. |
 
-It also installs [slop-mop](https://github.com/pliablepixels/slop-mop),
-a sibling skill, so the agent's docs, commit messages, and PR bodies read
-like a person wrote them. A harness loads its skills when the session
-starts, so slop-mop applies from the session after the one that installs
-it.
+Setup also offers to install [slop-mop](https://github.com/pliablepixels/slop-mop),
+a separate skill, so the agent's docs, commit messages, and PR bodies read
+like a person wrote them. It asks first, because the install puts a
+second skill in your skills directory, outside the repository. If you
+say no, rule P10 still covers prose. A harness loads its skills when the
+session starts, so slop-mop applies from the session after the one that
+installs it.
 
 Works with any language. Node and Python repos get gates inside their
 test suite; everything else (Go, Rust, Java, Ruby, .NET, PHP, Swift, C++)
@@ -82,9 +84,9 @@ It shows what differs between your installed copy and GitHub, replaces
 the copy, and tells you the commit it installed. The new version
 applies from your next session. `sh ~/.claude/skills/gap-trap/update.sh`
 does the same from a shell, and `--check` only lists the differences.
-`/gap-trap update` then runs slop-mop's own `update.sh`, because setup
-installs slop-mop and nothing else keeps it current. Your `personal.md`
-stays as it is.
+When slop-mop is installed, `/gap-trap update` then asks whether to run
+slop-mop's own `update.sh`, which downloads its current files from
+GitHub. Your `personal.md` stays as it is.
 
 With the skills CLI:
 

@@ -19,8 +19,9 @@ Gate: `{{path/to/instruction-gate}}` ({{what it greps}}); the ratchet holds {{co
 
 - Run commands from `{{WORKDIR}}`. Run `{{HOOK_INSTALL}}` once per clone so the pre-commit gates exist.
 - Prose people read (docs, commit bodies, PR and issue bodies, review
-  comments) is written with the slop-mop skill; prose reviews run its
-  detect mode on the harness's top coding model.
+  comments) follows P10; when the slop-mop skill is installed, write it
+  with that skill and run its detect mode for prose reviews, on the
+  harness's top coding model.
 - UI changes that alter behavior or navigation need an outcome-based
   end-to-end test; cosmetic changes rely on existing gates.
 - A `feat` PR links its spec or says in its `## Spec` section why it
