@@ -216,19 +216,28 @@ adds gates.
 ## update
 
 `/gap-trap update` replaces this installed skill with the current one
-from GitHub. It changes no repository.
+from GitHub, then updates slop-mop, the skill setup installs beside it.
+It changes no repository.
 
 1. Run `sh <this skill's directory>/update.sh --check` and show the user
    the paths that differ. No difference: say the skill is current and
-   stop.
+   go to step 3.
 2. A copy the user installed with the skills CLI updates with
    `npx skills update gap-trap` instead, which keeps that tool's record
    of the version. Any other copy: run `sh <this skill's
    directory>/update.sh`. The script refuses a git checkout; there the
    user runs `git pull`.
-3. Report the commit the script installed, and that it applies from the
+3. Update slop-mop. Find it in the skills directory of this harness
+   (Claude Code: `~/.claude/skills/slop-mop`; Codex:
+   `~/.agents/skills/slop-mop`), which need not be the directory this
+   skill is in. Run `sh <that directory>/update.sh` and show its last
+   lines; it keeps the user's `personal.md`. A copy with no `update.sh`,
+   or no copy: install it the way setup step 3 does, and never overwrite
+   an existing `personal.md`. A failure here does not undo step 2;
+   report it.
+4. Report the commit the script installed, and that it applies from the
    next session: a harness loads its skills when a session starts.
-4. When the current repo has the framework, list each script under the
+5. When the current repo has the framework, list each script under the
    new `templates/gates/` with no counterpart under `scripts/` (a gate
    added since setup ran, such as `scope.sh` or `docs-gate.sh`, which
    `build` and `review` need). Offer to add them the way setup step 5
@@ -247,7 +256,7 @@ committed.
 1. It needs the framework in place and `scripts/auto.sh`. Without
    `AGENTS.project.md`, offer `setup` and stop. Without the script, or
    without the `UserPromptSubmit` hook in `.claude/settings.json`, offer
-   to add both the way `update` step 4 adds a missing gate, and stop.
+   to add both the way `update` step 5 adds a missing gate, and stop.
 2. Run `sh scripts/auto.sh on` or `sh scripts/auto.sh off` and show its
    line. Bare `/gap-trap auto` runs `sh scripts/auto.sh status`.
 3. In Claude Code the hook prints the instruction before each prompt

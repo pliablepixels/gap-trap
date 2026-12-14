@@ -82,6 +82,9 @@ It shows what differs between your installed copy and GitHub, replaces
 the copy, and tells you the commit it installed. The new version
 applies from your next session. `sh ~/.claude/skills/gap-trap/update.sh`
 does the same from a shell, and `--check` only lists the differences.
+`/gap-trap update` then runs slop-mop's own `update.sh`, because setup
+installs slop-mop and nothing else keeps it current. Your `personal.md`
+stays as it is.
 
 With the skills CLI:
 
