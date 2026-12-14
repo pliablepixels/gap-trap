@@ -411,7 +411,11 @@ the origin repo's runs in about a minute locally.
 
 Pre-commit: Node repos use husky; every other stack gets a versioned
 `.githooks/pre-commit` that runs the instruction gate and the ratchet,
-enabled once per clone with `git config core.hooksPath .githooks`. The
+enabled once per clone with `git config core.hooksPath .githooks`. Lint in
+the hook through the ratchet, never as the raw linter on staged files: the
+raw linter reports the backlog of every file the commit touches, so a hook
+that only warns prints red on commits that are fine, and agents learn to
+read red as noise. The
 project rules name that command so an agent runs it on a fresh clone.
 CI re-runs the same gates, so a skipped hook changes nothing that
 merges.
