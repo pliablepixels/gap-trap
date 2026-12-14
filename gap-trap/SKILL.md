@@ -1,6 +1,6 @@
 ---
 name: gap-trap
-description: Use when asked to set up, install, or refine an agent quality framework in a repository (rules with gates, architecture contracts, proven-red tests, ratchets, playbooks), to build a feature or fix from a stated intent through those gates to a merged PR, to review someone else's pull request with those gates, to update the gap-trap skill itself, or when the user says "gap-trap", "gap-trap setup", "gap-trap build", "gap-trap review", "gap-trap refine", "gap-trap update", "gap-trap on", "gap-trap off", "gate the rules", or "make the agents' code match the rules".
+description: Use when asked to set up, install, or refine an agent quality framework in a repository (rules with gates, architecture contracts, proven-red tests, ratchets, playbooks), to build a feature or fix from a stated intent through those gates to a merged PR, to review someone else's pull request with those gates, to update the gap-trap skill itself, or when the user says "gap-trap", "gap-trap setup", "gap-trap build", "gap-trap review", "gap-trap refine", "gap-trap update", "gap-trap on", "gap-trap off", "gap-trap status", "gate the rules", or "make the agents' code match the rules".
 ---
 
 # gap-trap
@@ -11,9 +11,10 @@ push, or a CI run when the rule breaks. A rule a script could check but
 that names no gate is a defect. The framework is the one described in
 `reference/framework.md`; read it before either mode.
 
-`update` replaces this skill with the current one from GitHub, and
-`on` / `off` make plain requests run as `build` or `review`; they are
-the last two sections here and are not among the four modes below.
+`update` replaces this skill with the current one from GitHub,
+`on` / `off` make plain requests run as `build` or `review`, and
+`status` shows which of those is set and whether an update waits; they
+are the last three sections here and are not among the four modes below.
 
 Four modes: `setup` builds the framework in a repo that has none.
 `build "<intent>"` takes what the user wants to a merged PR through the
@@ -40,8 +41,8 @@ and end the turn:
 > <model name>. Switch with `/model`, then run gap-trap again.
 
 Do not dispatch stronger subagents from a weaker orchestrator, start
-"the easy parts", or offer a lighter version. `update`, `on`, and `off`
-are exempt: each runs one script and makes no judgment.
+"the easy parts", or offer a lighter version. `update`, `on`, `off`, and
+`status` are exempt: each runs one script and makes no judgment.
 
 ## setup
 
@@ -68,15 +69,18 @@ are exempt: each runs one script and makes no judgment.
    what discovery could not settle. Then proceed.
 3. **Offer slop-mop.** slop-mop is a separate skill that holds the
    prose rules. Setup installs it only when the user says yes in the
-   confirm step. When the skills directory of this harness (Claude Code:
-   `~/.claude/skills/`; Codex: `~/.agents/skills/`) already has it,
-   there is nothing to ask. Otherwise the confirm step asks one
+   confirm step. When `~/.agents/skills/slop-mop` or
+   `~/.claude/skills/slop-mop` already exists, there is nothing to ask. Otherwise the confirm step asks one
    question. It names the source,
    `https://github.com/pliablepixels/slop-mop`, and says that the install
    puts a second skill in the user's skills directory, outside this
    repo, where every later session loads it. On yes, `git clone` that
-   repo into your scratch directory and copy `slop-mop/slop-mop` to the
-   skills directory. On no, or with no answer, install nothing: P10 in
+   repo into your scratch directory and copy `slop-mop/slop-mop` to
+   `~/.agents/skills/slop-mop`, the one directory every harness can
+   share, and nowhere else. Codex reads that directory. Claude Code
+   reads only `~/.claude/skills`, so there also run
+   `ln -s ../../.agents/skills/slop-mop ~/.claude/skills/slop-mop`.
+   Never write a second copy. On no, or with no answer, install nothing: P10 in
    `AGENTS.md` carries the prose rule, and the report gives the two
    commands so the user can install it later. It is never vendored into
    the repo. A harness loads its skill list when the session starts, so
@@ -236,10 +240,13 @@ changes no repository.
    of the version. Any other copy: run `sh <this skill's
    directory>/update.sh`. The script refuses a git checkout; there the
    user runs `git pull`.
-3. Offer to update slop-mop. Look for it in the skills directory of
-   this harness (Claude Code: `~/.claude/skills/slop-mop`; Codex:
-   `~/.agents/skills/slop-mop`), which need not be the directory this
-   skill is in. If it is there and has `update.sh`, ask before you run
+3. Offer to update slop-mop. Its one copy belongs in
+   `~/.agents/skills/slop-mop`, with `~/.claude/skills/slop-mop` a
+   symlink to it. When `~/.claude/skills/slop-mop` is a directory of
+   its own, say so and offer to move it to `~/.agents/skills/slop-mop`
+   and leave the symlink behind; when both are directories, show which
+   is newer and let the user pick the one to keep. Delete nothing
+   unasked. If the copy is there and has `update.sh`, ask before you run
    it: say that the script downloads the current slop-mop files from
    `https://github.com/pliablepixels/slop-mop` and keeps the user's
    `personal.md`. On yes, run `sh <that directory>/update.sh` and show
@@ -274,3 +281,17 @@ committed.
    from then on. A harness with no prompt hook relies on P11 in
    `AGENTS.md`, where the agent checks the status itself; tell the user
    that this is less reliable than the hook.
+
+## status
+
+`/gap-trap status` runs `sh <this skill's directory>/status.sh` in the
+current repo and shows its three lines as they are: `auto:` on or off
+in this clone, `gap-trap:` whether this installed skill differs from
+GitHub, and `slop-mop:` whether the installed slop-mop does. It changes
+nothing and it reads GitHub for the last two. Two `slop-mop:` lines
+mean two separate copies; `update` step 3 offers to merge them.
+"Differ" means the installed files are not the ones on GitHub. It does
+not say which side is newer: a copy the user edited, or installed from
+a local checkout, differs too. Say that when a line reports a
+difference, and that `/gap-trap update` replaces the installed files
+with the ones on GitHub.
