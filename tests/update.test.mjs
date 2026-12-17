@@ -23,6 +23,13 @@ function rig() {
   cpSync(source, path.join(installed, 'update.sh'));
   return { remote, installed };
 }
+/** An installed copy that is exactly the newest commit of its remote. */
+function published() {
+  const { remote, installed } = rig();
+  commit(remote, { 'gap-trap/update.sh': readFileSync(source, 'utf8') }, 'chore: ship the updater');
+  update(installed, remote);
+  return { remote, installed };
+}
 const update = (installed, remote, args = []) =>
   sh(path.join(installed, 'update.sh'), args, { env: { ...process.env, GT_UPDATE_REPO: `file://${remote}`, GT_UPDATE_REF: 'main' } });
 
@@ -36,7 +43,7 @@ describe('update.sh', () => {
     assert.ok(!existsSync(path.join(installed, 'reference/gone.md')));
     assert.ok(!existsSync(path.join(installed, 'README.md')));
     assert.ok(!existsSync(`${installed}.old`) && !existsSync(`${installed}.new`));
-    assert.match(out, /update: 4 path\(s\) differ/);
+    assert.match(out, /4 path\(s\) differ/);
     assert.match(out, /update: installed .* feat: review mode/);
     assert.match(out, /next session/);
   });
@@ -80,5 +87,33 @@ describe('update.sh', () => {
     assert.equal(gone.status, 2, gone.out);
     assert.match(gone.out, /cannot clone/);
     assert.equal(readFileSync(path.join(installed, 'SKILL.md'), 'utf8'), `${SKILL}old\n`);
+  });
+
+  it('--check counts and names the newer commits when the copy is an older version', () => {
+    const { remote, installed } = published();
+    commit(remote, { 'gap-trap/SKILL.md': `${SKILL}newer\n` }, 'fix: second version');
+    commit(remote, { 'README.md': 'outside the skill\n' }, 'docs: not part of the skill');
+    commit(remote, { 'gap-trap/new.md': 'x\n' }, 'feat: third version');
+    const { status, out } = update(installed, remote, ['--check']);
+    assert.equal(status, 0, out);
+    assert.match(out, /^update: update available: 2 newer commit\(s\) on GitHub \(installed \w+, latest \w+ feat: third version .*\)$/m);
+    assert.match(out, /^ {2}\w+ fix: second version$/m);
+    assert.doesNotMatch(out, /not part of the skill|not on GitHub/);
+  });
+
+  it('--check says there is no update when the copy only has local edits', () => {
+    const { remote, installed } = published();
+    writeFiles(installed, { 'SKILL.md': `${SKILL}my edit\n` });
+    const { out } = update(installed, remote, ['--check']);
+    assert.match(out, /^update: no update: .*changes that are not on GitHub: SKILL\.md$/m);
+    assert.doesNotMatch(out, /update available/);
+  });
+
+  it('--check names both the update and the local edits it would replace', () => {
+    const { remote, installed } = published();
+    commit(remote, { 'gap-trap/new.md': 'x\n' }, 'feat: next version');
+    writeFiles(installed, { 'SKILL.md': `${SKILL}my edit\n` });
+    const { out } = update(installed, remote, ['--check']);
+    assert.match(out, /^update: update available: 1 newer commit\(s\).*changes that are not on GitHub: SKILL\.md$/m);
   });
 });

@@ -84,10 +84,12 @@ Every push to `main` is a new version. From inside a session:
 /gap-trap update
 ```
 
-It shows what differs between your installed copy and GitHub, replaces
-the copy, and tells you the commit it installed. The new version
+It lists the commits on GitHub that your installed copy lacks, replaces
+the copy, and tells you the commit it installed. If the copy has changes
+that are not on GitHub, it asks first. The new version
 applies from your next session. `sh ~/.claude/skills/gap-trap/update.sh`
-does the same from a shell, and `--check` only lists the differences.
+does the same from a shell, without asking, and `--check` only says
+whether an update waits.
 When slop-mop is installed, `/gap-trap update` then asks whether to run
 slop-mop's own `update.sh`, which downloads its current files from
 GitHub. Your `personal.md` stays as it is.
@@ -109,8 +111,8 @@ cp -r gap-trap/gap-trap ~/.agents/skills/
 
 A repository you already set up keeps the files setup wrote. Updating
 the skill changes what the next `setup` or `refine` run does. When an
-update brings a gate script the repository lacks, `/gap-trap update`
-lists it and offers to add it.
+update brings a gate script the repository lacks, or changes one it has,
+`/gap-trap update` lists it and offers a PR in that repository.
 
 ## Run
 
@@ -185,9 +187,10 @@ To see where things stand:
 /gap-trap status
 ```
 
-It prints three lines: whether `on` is set in this clone, whether your
-installed gap-trap differs from GitHub, and whether your installed
-slop-mop does. It changes nothing.
+It prints whether `on` is set in this clone, which gate scripts this
+repository lacks, and whether GitHub has a newer gap-trap or slop-mop. A
+copy you edited is reported as changed, not as out of date. It changes
+nothing.
 
 Later, after the first incidents or about once a month:
 

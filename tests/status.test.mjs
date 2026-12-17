@@ -6,31 +6,35 @@ import { cpSync, mkdirSync, readFileSync, symlinkSync } from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { GATES, makeRepo, sh, tempDir, writeFiles } from './helpers.mjs';
+import { commit, GATES, makeRepo, sh, tempDir, writeFiles } from './helpers.mjs';
 
 const skill = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../gap-trap');
 const SKILL = '---\nname: gap-trap\n---\n';
 const SLOP = { 'SKILL.md': 'slop\n', 'install-style.sh': 'echo style\n', 'update.sh': 'echo update\n' };
 
 /** An installed gap-trap and slop-mop, their upstreams, and a repo to run in. */
-function rig({ gapTrap = 'same', slop = SLOP, autoScript = true } = {}) {
-  const remote = makeRepo({ 'gap-trap/SKILL.md': `${SKILL}new\n` });
+function rig({ gapTrap = 'same', slop = SLOP, slopUpstream = SLOP, autoScript = true, templates = [] } = {}) {
+  const scripts = {
+    'gap-trap/status.sh': readFileSync(path.join(skill, 'status.sh'), 'utf8'),
+    'gap-trap/update.sh': readFileSync(path.join(skill, 'update.sh'), 'utf8'),
+  };
+  for (const t of templates) scripts[`gap-trap/templates/gates/${t}`] = 'gate\n';
+  const remote = makeRepo({ 'gap-trap/SKILL.md': `${SKILL}old\n`, ...scripts });
+  commit(remote, { 'gap-trap/SKILL.md': `${SKILL}new\n` }, 'feat: new');
   const home = tempDir();
   const installed = path.join(home, 'skills', 'gap-trap');
   mkdirSync(installed, { recursive: true });
-  writeFiles(installed, { 'SKILL.md': gapTrap === 'same' ? `${SKILL}new\n` : `${SKILL}old\n` });
+  writeFiles(installed, { 'SKILL.md': `${SKILL}${gapTrap === 'same' ? 'new' : gapTrap}\n` });
   for (const f of ['status.sh', 'update.sh']) cpSync(path.join(skill, f), path.join(installed, f));
-  writeFiles(remote, {
-    'gap-trap/status.sh': readFileSync(path.join(skill, 'status.sh'), 'utf8'),
-    'gap-trap/update.sh': readFileSync(path.join(skill, 'update.sh'), 'utf8'),
-  });
-  sh('-c', ['git add -A && git commit -qm "chore: scripts"'], { cwd: remote });
+  for (const t of templates) writeFiles(installed, { [`templates/gates/${t}`]: 'gate\n' });
   const upstream = path.join(home, 'slop-upstream');
-  writeFiles(upstream, SLOP);
+  writeFiles(upstream, slopUpstream);
+  const slopRemote = makeRepo({ 'slop-mop/SKILL.md': 'older\n' });
+  commit(slopRemote, Object.fromEntries(Object.entries(slopUpstream).map(([f, c]) => [`slop-mop/${f}`, c])), 'feat: slop');
   const slopDir = path.join(home, 'skills', 'slop-mop');
   if (slop) writeFiles(slopDir, { ...slop, 'personal.md': 'mine\n' });
-  const repo = makeRepo({ 'README.md': 'x\n', ...(autoScript ? { 'AGENTS.project.md': 'x\n', 'scripts/auto.sh': readFileSync(path.join(GATES, 'auto.sh'), 'utf8') } : {}) });
-  const env = { ...process.env, GT_UPDATE_REPO: `file://${remote}`, GT_UPDATE_REF: 'main', SLOP_MOP_URL: `file://${upstream}`, GT_SLOP_DIRS: slopDir };
+  const repo = makeRepo({ 'README.md': 'x\n', ...(autoScript ? { 'AGENTS.project.md': 'x\n', 'src/settings-scope.ts': 'x\n', 'app/scripts/quality-ratchet.mjs': 'x\n', 'scripts/auto.sh': readFileSync(path.join(GATES, 'auto.sh'), 'utf8') } : {}) });
+  const env = { ...process.env, GT_UPDATE_REPO: `file://${remote}`, GT_UPDATE_REF: 'main', SLOP_MOP_URL: `file://${upstream}`, GT_SLOP_REPO: `file://${slopRemote}`, GT_SLOP_DIRS: slopDir };
   return { repo, run: () => sh(path.join(installed, 'status.sh'), [], { cwd: repo, env }) };
 }
 
@@ -60,8 +64,29 @@ describe('status.sh', () => {
     const { run } = rig({ gapTrap: 'old', slop: { ...SLOP, 'SKILL.md': 'older\n' } });
     const { status, out } = run();
     assert.equal(status, 0, out);
-    assert.match(out, /^gap-trap: 1 path\(s\) differ .* run \/gap-trap update$/m);
-    assert.match(out, /^slop-mop: 1 file\(s\) differ from GitHub: SKILL\.md \(/m);
+    assert.match(out, /^gap-trap: update available: 1 newer commit\(s\) .* run \/gap-trap update$/m);
+    assert.match(out, /^slop-mop: update available: SKILL\.md \(.*run \/gap-trap update$/m);
+  });
+
+  it('does not call a local edit an update', () => {
+    const { run } = rig({ gapTrap: 'mine', slop: { ...SLOP, 'SKILL.md': 'my edit\n' } });
+    const { out } = run();
+    assert.match(out, /^gap-trap: no update: .*not on GitHub: SKILL\.md$/m);
+    assert.match(out, /^slop-mop: local changes that are not on GitHub: SKILL\.md \(/m);
+    assert.doesNotMatch(out, /update available/);
+  });
+
+  it('checks every file the slop-mop updater installs', () => {
+    const up = { ...SLOP, 'update.sh': 'files="SKILL.md install-style.sh update.sh check.mjs"\n', 'check.mjs': 'new\n' };
+    const { 'check.mjs': _, ...without } = up;
+    const { run } = rig({ slopUpstream: up, slop: without });
+    assert.match(run().out, /^slop-mop: update available: check\.mjs \(/m);
+  });
+
+  it('lists the gate scripts this repo lacks, and not the ones it has', () => {
+    const { run } = rig({ templates: ['auto.sh', 'scope.sh', 'docs-gate.sh', 'ratchet.sh', 'instruction-gate.sh'] });
+    assert.match(run().out, /^this repo: 2 gate script\(s\) not here: docs-gate scope; \/gap-trap update offers to add them$/m);
+    assert.doesNotMatch(rig({ templates: ['auto.sh'] }).run().out, /^this repo:/m);
   });
 
   it('says slop-mop is not installed, and does not fail', () => {

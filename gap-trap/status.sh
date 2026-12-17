@@ -1,16 +1,20 @@
 #!/bin/sh
-# Status of gap-trap for the repository you run it in. Three lines, and it
-# changes nothing:
+# Status of gap-trap for the repository you run it in. It changes
+# nothing and prints:
 #
 #   auto: on | off          whether plain requests run as build or review here
-#   gap-trap: ...           whether this installed skill differs from GitHub
-#   slop-mop: ...           whether the installed slop-mop differs from GitHub
+#   this repo: ...          gate scripts the skill has and this repo lacks;
+#                           no line when there are none
+#   gap-trap: ...           whether GitHub has a newer gap-trap
+#   slop-mop: ...           whether GitHub has a newer slop-mop
 #
 #   sh <skill directory>/status.sh
 #
 # The two update lines read GitHub: update.sh --check clones gap-trap, and
-# curl fetches the three files slop-mop's own update.sh would replace. With no
-# network each of the two lines says it could not check.
+# curl fetches the files slop-mop's own update.sh would replace. A slop-mop
+# file that differs is an update when slop-mop's history has that version of
+# it, and a local change when it does not; a clone of GT_SLOP_REPO answers
+# that. With no network each of the two lines says it could not check.
 #
 # slop-mop belongs in ~/.agents/skills with a symlink from ~/.claude/skills,
 # so both resolve to one copy and print one line; two lines mean two copies.
@@ -37,15 +41,38 @@ else
   echo "auto: not a git repository"
 fi
 
+# ---- this repo -------------------------------------------------------------
+# Setup rewrites the three skipped gates under names and places the repo
+# picks, so a missing file name says nothing about them. A tracked file
+# in any scripts/ folder whose name ends in the gate's name counts as that
+# gate: app/scripts/quality-ratchet.mjs is a ratchet.
+if [ -n "${top:-}" ] && [ -f "$top/AGENTS.project.md" ]; then
+  tracked=$(git -C "$top" ls-files)
+  missing= count=0
+  for t in "$self"/templates/gates/*.sh; do
+    g=$(basename "$t" .sh)
+    case $g in '*' | instruction-gate | pr-body-check | mutation-smoke) continue ;; esac
+    [ -f "$top/scripts/$g.sh" ] && continue
+    printf '%s\n' "$tracked" | grep -qE "(^|/)scripts/([^/]*-)?$g\.[^/]*$" && continue
+    missing="$missing $g" count=$((count + 1))
+  done
+  [ "$count" -eq 0 ] || echo "this repo: $count gate script(s) not here:$missing; /gap-trap update offers to add them"
+fi
+
 # ---- gap-trap --------------------------------------------------------------
 line=$(sh "$self/update.sh" --check 2>&1 | head -n 1 | sed 's/^update: //')
 case $line in
-  *differ*) echo "gap-trap: ${line%:}; run /gap-trap update" ;;
+  'update available'*) echo "gap-trap: $line; run /gap-trap update" ;;
   *) echo "gap-trap: ${line:-could not check}" ;;
 esac
 
 # ---- slop-mop --------------------------------------------------------------
 base=${SLOP_MOP_URL:-https://raw.githubusercontent.com/pliablepixels/slop-mop/main/slop-mop}
+slop_repo=${GT_SLOP_REPO:-https://github.com/pliablepixels/slop-mop.git}
+work=$(mktemp -d "${TMPDIR:-/tmp}/gap-trap-status.XXXXXX") || exit 0
+trap 'rm -rf "$work"' EXIT
+# slop-mop's update.sh names the files it installs; ask the one on GitHub.
+files=$(curl -fsSL "$base/update.sh" 2>/dev/null | sed -n 's/^files="\([A-Za-z0-9._ -]*\)"$/\1/p' | head -n 1)
 found= seen=
 for d in ${GT_SLOP_DIRS:-"$HOME/.claude/skills/slop-mop" "$HOME/.agents/skills/slop-mop"}; do
   [ -f "$d/SKILL.md" ] || continue
@@ -55,7 +82,7 @@ for d in ${GT_SLOP_DIRS:-"$HOME/.claude/skills/slop-mop" "$HOME/.agents/skills/s
   seen="$seen|$d|"
   found=1
   differ= failed=
-  for f in SKILL.md install-style.sh update.sh; do
+  for f in ${files:-SKILL.md install-style.sh update.sh}; do
     if new=$(curl -fsSL "$base/$f" 2>/dev/null); then
       [ "$new" = "$(cat "$d/$f" 2>/dev/null)" ] || differ="$differ $f"
     else
@@ -65,9 +92,20 @@ for d in ${GT_SLOP_DIRS:-"$HOME/.claude/skills/slop-mop" "$HOME/.agents/skills/s
   if [ -n "$failed" ]; then
     echo "slop-mop: could not check $base ($d)"
   elif [ -n "$differ" ]; then
-    # shellcheck disable=SC2086
-    set -- $differ
-    echo "slop-mop: $# file(s) differ from GitHub: $* ($d); /gap-trap update replaces them"
+    if [ ! -d "$work/slop" ] && ! git clone -q "$slop_repo" "$work/slop" 2>/dev/null; then
+      echo "slop-mop: differs from GitHub:$differ ($d); could not clone $slop_repo to tell an update from a local change"
+      continue
+    fi
+    old= edited=
+    for f in $differ; do
+      if [ ! -f "$d/$f" ] || git -C "$work/slop" cat-file -e "$(git hash-object --no-filters "$d/$f")" 2>/dev/null; then
+        old="$old $f"
+      else
+        edited="$edited $f"
+      fi
+    done
+    [ -z "$edited" ] || echo "slop-mop: local changes that are not on GitHub:$edited ($d); /gap-trap update would replace them"
+    [ -z "$old" ] || echo "slop-mop: update available:$old ($d); run /gap-trap update"
   else
     echo "slop-mop: current ($d)"
   fi

@@ -240,11 +240,14 @@ adds gates.
 
 `/gap-trap update` replaces this installed skill with the current one
 from GitHub, then offers to update slop-mop when it is installed. It
-changes no repository.
+changes no repository: gate scripts setup copied into a repo stay as they
+are until the user accepts the offer in step 5.
 
 1. Run `sh <this skill's directory>/update.sh --check` and show the user
-   the paths that differ. No difference: say the skill is current and
-   go to step 3.
+   its first line and the newer commits it lists. Keep the list of paths
+   for step 5. If it says the copy is current, go to step 3. If it names
+   changes that are not on GitHub, the update replaces those files: show
+   them and ask before step 2.
 2. A copy the user installed with the skills CLI updates with
    `npx skills update gap-trap` instead, which keeps that tool's record
    of the version. Any other copy: run `sh <this skill's
@@ -265,10 +268,14 @@ changes no repository.
    failure here does not undo step 2; report it.
 4. Report the commit the script installed, and that it applies from the
    next session: a harness loads its skills when a session starts.
-5. When the current repo has the framework, list each script under the
-   new `templates/gates/` with no counterpart under `scripts/` (a gate
+5. When the current repo has the framework, say that the skill is updated
+   and this repo is not, then list two things. First, each script under
+   the new `templates/gates/` with no counterpart in the repo (a gate
    added since setup ran, such as `scope.sh` or `docs-gate.sh`, which
-   `build` and `review` need). Offer to add them the way setup step 5
+   `build` and `review` need). Second, each gate template among step 1's
+   paths that the repo has its own copy of, with what changed in it: the
+   repo's copy still has the old behavior. Offer one PR in this repo, by
+   name, that adds the first and carries the second over, the way setup step 5
    and 6 do: adapted, proven red, one commit each. The tamper gate
    protects those paths, so the change lands through a PR a code owner
    approves. Add nothing unasked.
@@ -295,13 +302,11 @@ committed.
 ## status
 
 `/gap-trap status` runs `sh <this skill's directory>/status.sh` in the
-current repo and shows its three lines as they are: `auto:` on or off
-in this clone, `gap-trap:` whether this installed skill differs from
-GitHub, and `slop-mop:` whether the installed slop-mop does. It changes
-nothing and it reads GitHub for the last two. Two `slop-mop:` lines
-mean two separate copies; `update` step 3 offers to merge them.
-"Differ" means the installed files are not the ones on GitHub. It does
-not say which side is newer: a copy the user edited, or installed from
-a local checkout, differs too. Say that when a line reports a
-difference, and that `/gap-trap update` replaces the installed files
-with the ones on GitHub.
+current repo and shows its lines as they are: `auto:` on or off in this
+clone, `this repo:` the gate scripts the skill has and this repo lacks
+(no line when there are none), and `gap-trap:` and `slop-mop:` whether
+GitHub has something newer. It changes nothing and it reads GitHub for
+the last two. `update available` means GitHub is newer. Changes "not on
+GitHub" are local edits or unpushed work, and `/gap-trap update` replaces
+them. `slop-mop:` lines that name two directories mean two separate
+copies; `update` step 3 offers to merge them.
