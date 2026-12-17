@@ -18,7 +18,8 @@ brief; print the script's output.
    - `docs`: only documentation changes.
    - `small`: one logical change you expect to stay inside the script's
      size limits, with no contract change, new dependency, destructive
-     operation, or human-only path.
+     operation, or human-only path. It opens no issue and starts three
+     agents: one does the work, one reviews, one opens the PR.
    - `full`: anything else. Between two tiers, take the higher.
 2. Before a step starts, print `build: <step>`. A skipped step is not
    announced again; the route already gave its reason.
@@ -36,7 +37,11 @@ are the same in both.
 
 - The harness has a `Workflow` tool (Claude Code): call it with
   `scriptPath` set to `workflows/build.js` in this skill's directory and
-  `args` of `{intent, tier, acceptance, issue, base}`. The script starts
+  `args` of `{intent, tier, acceptance, issue, base, ci}`. `ci` is true only
+  when the base branch requires the gate jobs (the unit tests, proven red,
+  tamper): `gh api repos/{owner}/{repo}/branches/<base>/protection/required_status_checks --jq .contexts`.
+  When that call fails or a job is missing, pass false and the run checks the
+  range here. The script starts
   every agent and writes every brief, so the agent that writes the code
   cannot skip the review or brief its own reviewer. The script cannot ask
   the user anything, so finish `acceptance` first. `/workflows` shows each
@@ -52,8 +57,10 @@ Stop and say which one failed:
 
 - The repo has the framework (`AGENTS.project.md`, the gates it names, the
   stop gate in `.claude/settings.json`). Without it, offer `setup`.
-- The default branch is green: run the combined gate command on a clean
-  checkout of it. A red base makes every later red ambiguous.
+- The default branch is green. On GitHub read its last CI run
+  (`gh run list --branch <base> --limit 1`); only without CI run the
+  combined gate command on a clean checkout. A red base makes every later
+  red ambiguous.
 - `gh auth status` passes when the remote is GitHub. No remote: the run
   ends at a local branch and a PR body file, and says so.
 
@@ -81,14 +88,16 @@ needs approval. Each question offers the options and the default you will
 take. Everything else takes the default and lists it in the issue under
 `Assumptions`. No questions needed: say so and go on.
 
-Open the issue (P1) with the acceptance lines and assumptions. When the
-intent names an existing issue, use it and add them as a comment. No
-GitHub: write it to `<scratch>/issue.md`.
+In the `full` tier, open the issue (P1) with the acceptance lines and
+assumptions. When the intent names an existing issue, use it in any tier
+and add them as a comment. No GitHub: write it to `<scratch>/issue.md`. In
+the `small` tier the PR body carries the lines, and one or two lines are
+usually enough.
 
 ## branch
 
 Make a worktree on a branch named `gt/<issue number>-<slug>`, or
-`gt/<slug>` in the `docs` tier, which has no issue. The agent loop's fix
+`gt/<slug>` when there is no issue. The agent loop's fix
 job acts only on `gt/` branches, so it never pushes to a person's branch.
 
 ## plan
@@ -103,11 +112,12 @@ one context reads the code once and makes the whole change.
 
 One test or more per acceptance ID, the ID in the test name
 (`it('[A1] rejects an empty title', ...)`), at the tier
-`agents/project/testing.md` routes it to. Run them on the unchanged code
-and read the red: an assertion failure, not only a missing symbol (P2).
-A test that passes here tests the wrong thing; rewrite it. Commit the
-tests as `test:` before any implementation, so proven red has a fork
-point to judge them against.
+`agents/project/testing.md` routes it to. Run only those tests on the
+unchanged code and read the red: an assertion failure, not only a missing
+symbol (P2). A test that passes here tests the wrong thing; rewrite it.
+Commit a test together with the code that turns it green. A commit of a red
+test alone cannot pass the stop gate, and proven red does not need one: it
+runs the new tests against the fork point.
 
 ## implement
 
@@ -130,12 +140,14 @@ Update the docs the change makes wrong or incomplete, per
 
 ## gates
 
-`sh scripts/stop-gate.sh` before each commit. The combined gate command
-once, before the PR, as a bare command (P6). In the `docs` tier the stop
-gate is the whole step.
+`sh scripts/stop-gate.sh` before each commit. In the `full` tier also the
+combined gate command once, before the PR, as a bare command (P6). In the
+`docs` tier the stop gate is the whole step, and in the `small` tier too
+when the base branch requires the gate jobs, because CI runs the full set.
 
 ## pr-gates
 
+`full`, and `small` when the base branch does not require the gate jobs.
 Over `<fork-point> HEAD`, bare commands, with the draft PR body in
 `PR_BODY` where a gate reads it:
 
@@ -149,8 +161,13 @@ Over `<fork-point> HEAD`, bare commands, with the draft PR body in
 
 ## review
 
-`small` and `full`. Two reviews in two fresh contexts, never the
-implementing agent: Standards (the diff against contracts and playbooks,
+`small`: one reviewer in a fresh context. It runs `scope.sh` first and
+reports the tier and risk, so the author does not grade its own change; a
+change it finds to be `full` takes the full review. Then it answers both
+questions below. One fix, one scoped re-review, which runs `scope.sh` again.
+
+`full`: two reviews in two fresh contexts, never the implementing agent:
+Standards (the diff against contracts and playbooks,
 skipping what a gate enforces) and Spec (the diff against each acceptance
 line: missing, unrequested, or looks implemented but wrong). Each
 reviewer changes no file and reports only what it verified in the code.
@@ -165,6 +182,12 @@ Push and open the PR from `templates/pull_request_template.md`: the
 acceptance lines quoted with their IDs, and the output of
 `sh scripts/scope.sh <fork-point> HEAD` under `## Route`. CI runs the
 gates on it (`templates/gates/github-ci.yml`, which needs no secret).
+
+After a `small` run left the range gates to CI, start
+`gh pr checks <pr> --watch --fail-fast` in the background and report the
+PR without waiting. When a check goes red, read its log, fix the cause on
+the same branch, and push once. Red again: label the PR `needs-human`, stop,
+and report. Put each red check in the run's ledger line.
 
 ## merge
 

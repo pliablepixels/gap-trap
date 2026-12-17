@@ -115,8 +115,7 @@ smaller model do steps 1, 2, and 4 and say the repo still needs step 3.
 5. **Write the gates** from `reference/gates.md`, in the repo's own test
    runner and CI provider: the instruction gate, proven red, the PR body
    check, the acceptance trace, the dependency gate, the docs gate, the
-   scope script (set `GT_HUMAN_PATHS` in it from discovery's risky
-   modules), the run ledger script, the auto script with its prompt hook
+   scope script (`GT_HUMAN_PATHS` comes from discovery's risky modules), the run ledger script, the auto script with its prompt hook
    from `templates/claude-settings.json`, the tamper gate with
    `CODEOWNERS` lines for its protected paths (the maintainer's login from
    `gh api user --jq .login`), the flake check, the stop gate wired
@@ -144,7 +143,12 @@ smaller model do steps 1, 2, and 4 and say the repo still needs step 3.
    (instruction gate, ratchet, type check) for the stop gate. The stack table there picks the reference: native ports
    for Node and Python, shell references that need only git, grep, and
    awk for every other language. Set the instruction gate's word budget
-   at the current count plus half, rounded up to the next 500. Last, run
+   at the current count plus half, rounded up to the next 500. Copy
+   `templates/gates/gap-trap.conf` to `scripts/` and put every setting of
+   the `.sh` gates in it: the `ADAPT` values, the commands, and
+   `GT_DOCS_GATES_CMD` (the instruction gate alone). Leave the `.sh` files
+   as they came, so an update replaces them with nothing to merge. The
+   `.mjs`, `.py`, and `.ts` ports are adapted in place. Last, run
    `sh <this skill's directory>/sync-gates.sh --record` and commit
    `scripts/.gap-trap-gates` with the gates, so a later update merges
    from the versions you copied.
@@ -200,10 +204,11 @@ line or touches a contract. Then, when your tool list has `Workflow`
 (Claude Code), start `workflows/build.js` from this skill's directory
 with it: this section is the instruction to call that tool. With no
 `Workflow` tool, do the same steps yourself in the order `build.md`
-gives. Either way the change goes test first through the gates and a
-Standards and a Spec review to a queued merge or a `needs-human` label.
-A small change skips the plan; a docs-only change skips the issue, the
-tests, and the review. It never edits a gate, a baseline,
+gives. Either way the change goes test first through the gates and a review
+by an agent that did not write it to a queued merge or a `needs-human` label.
+A small change skips the issue and the plan, gets one reviewer, and leaves
+the range gates to CI when the base branch requires them; a docs-only change
+skips the issue, the tests, and the review. It never edits a gate, a baseline,
 or an instruction file to get green; it stops and reports instead.
 
 ## review
@@ -237,6 +242,7 @@ adds gates.
 | Installing slop-mop without asking | It is a second skill from another repo, loaded by every later session; the user decides |
 | Instruction prose polished for people | Agents read it. Statement, one-clause why, gate name |
 | Skipping the model gate because the repo is small | Discovery quality is the deliverable; the gate is first for a reason |
+| A setting edited into a `.sh` gate | It goes in `scripts/gap-trap.conf`; an edited script has to be merged on every update |
 | A build run that edits a gate or baseline to get green | Stop and report; the tamper gate fails it anyway |
 | Acceptance lines rewritten to match the code | A wrong line goes back to the user; the code moves, the line does not |
 
@@ -265,11 +271,16 @@ whether to merge the PR that step 3 opens.
       branch `gap-trap/update-<date>` off the remote's default branch. The
       user's checkout does not move.
    b. In it, run `sh <this skill's directory>/sync-gates.sh`. It copies
-      the missing gates, merges template changes into the repo's copies,
-      and adds the hooks. Resolve each conflict it names: take the
+      the missing gates, moves the repo's settings into
+      `scripts/gap-trap.conf`, replaces the copies that had no other edit,
+      merges the rest, and adds the hooks. Resolve each conflict it names: take the
       template's new behavior and keep what the repo added on purpose.
-   c. Fill the `ADAPT` lines of the added gates from the commands, paths,
-      and patterns the repo's own gates and CI already use. Add the CI
+   c. Set what the added gates need in `scripts/gap-trap.conf`, not in the
+      scripts, from the commands, paths, and patterns the repo's own gates
+      and CI already use. Set `GT_DOCS_GATES_CMD` there when it is unset,
+      and add the file to the tamper paths in `CODEOWNERS`. When P1, P2, P3,
+      or C7 in the repo's `AGENTS.md` says otherwise than the template's,
+      take the template's wording. Add the CI
       steps and `CODEOWNERS` lines for them, as setup step 5 does. A gate
       that cannot work in this repo is left out of CI and the hooks, with
       the reason in the PR.
@@ -307,7 +318,9 @@ committed.
 `/gap-trap status` runs `sh <this skill's directory>/status.sh` in the
 current repo and shows its lines as they are. `auto:` is on or off in
 this clone. `this repo:` names gate scripts that are missing or older
-than the skill's, and is absent when there are none. `gap-trap:` and
+than the skill's, and is absent when there are none. `refine: due` names
+the scope where fixes piled up since the last refine; offer to run it, and
+it is absent when nothing is due. `gap-trap:` and
 `slop-mop:` say whether GitHub has something newer; only these two read
 the network. `update available` means GitHub is newer. Changes "not on
 GitHub" are local edits or unpushed work; `/gap-trap update` saves them

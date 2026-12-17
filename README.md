@@ -91,8 +91,10 @@ It updates three things and asks no questions:
    A copy with your own changes is saved to `~/.gap-trap-backup` first.
 2. slop-mop, when it is installed. Your `personal.md` stays as it is.
 3. The repository you run it in, when that has the framework. It opens a
-   PR that adds the gate scripts you lack and merges template changes
-   into the ones you have. You decide whether to merge it.
+   PR that adds the gate scripts you lack and replaces the old ones. Your
+   settings live in `scripts/gap-trap.conf`, which an update never
+   overwrites; the first update moves them there. A script you edited
+   beyond its settings is merged instead. You decide whether to merge the PR.
 
 `sh ~/.claude/skills/gap-trap/update.sh` does only the first from a
 shell, and `--check` says whether an update waits.
@@ -139,15 +141,21 @@ To have an agent build something end to end:
 
 It turns the request into acceptance lines with IDs, asks one round of
 questions only where the answer changes what gets built, writes a
-failing test per line, implements, runs every gate, and gets two
-reviews in separate contexts. Then it opens a PR and queues auto-merge
+failing test per line, implements, runs the gates, and has an agent
+that did not write the code review it. Then it opens a PR and queues auto-merge
 for a low-risk change. Anything touching gates, dependencies, or paths
 you mark as human-only gets a `needs-human` label instead.
 
 It does only the steps the change needs. `scripts/scope.sh` reads the
-diff and prints each step as run or skipped: a docs-only change skips
-the issue, the tests, and the reviews, and a small change skips the
-plan. In Claude Code a workflow script runs the steps, so `/workflows`
+diff and prints each step as run or skipped:
+
+| Change | What runs |
+|---|---|
+| docs only | the edit, the instruction gate, a PR |
+| small (up to 5 code files and 150 lines, both adjustable) | the test and the code in one commit, the stop gate, one reviewer, a PR. No issue and no plan. CI runs the other gates when your branch protection requires them |
+| anything else | an issue, a plan, every gate before the PR, two reviewers |
+
+In Claude Code a workflow script runs the steps, so `/workflows`
 shows each one live and the agent that wrote the code does not brief
 its own reviewers. In Codex and other harnesses the agent follows the
 same steps from `reference/build.md`.
@@ -189,11 +197,13 @@ To see where things stand:
 ```
 
 It prints whether `on` is set in this clone, which gate scripts this
-repository lacks or has an old copy of, and whether GitHub has a newer gap-trap or slop-mop. A
+repository lacks or has an old copy of, whether a refine is due, and
+whether GitHub has a newer gap-trap or slop-mop. A
 copy you edited is reported as changed, not as out of date. It changes
 nothing.
 
-Later, after the first incidents or about once a month:
+Later, when `status` says `refine: due` (five or more fixes in one part
+of the code since the last one), or after an incident:
 
 ```
 /gap-trap refine
@@ -201,8 +211,9 @@ Later, after the first incidents or about once a month:
 
 This looks for rules without gates, contracts that name code that no
 longer exists, and lessons in the commit history nobody wrote down. It
-also reads the run ledger: every build and review run records the gates
-that went red and what its reviews found, including defects fixed before
+also reads the run ledger: the stop gate records what it blocked in any
+session, and every build and review run records the gates that went red and
+what its reviews found, including defects fixed before
 merge, which no commit shows. A kind of finding that keeps coming back
 becomes a gate. It proposes one PR.
 

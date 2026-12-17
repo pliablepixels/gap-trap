@@ -2,7 +2,7 @@ Refs #
 
 ## Acceptance
 
-<!-- Quote the lines from the issue that say what done looks like, one per
+<!-- The lines that say what done looks like, quoted from the issue if any, one per
 list item, each with an ID: `- [A1] ...`. The acceptance-trace gate needs
 each ID in a test this PR adds or changes (name the test after it), or
 `no-test: <reason>` when an existing gate already covers the line. The Spec

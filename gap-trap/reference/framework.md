@@ -118,8 +118,9 @@ answers: could a script check this instead?
 
 `gap-trap build "<intent>"` (`reference/build.md`) chains the pieces.
 `scripts/scope.sh` picks the steps from the change (docs, small, or
-full) and prints each as run or skipped, so a typo skips the issue, the
-tests, and the review, and a small change skips the plan. The full
+full) and prints each as run or skipped. A docs change skips the issue, the
+tests, and the review. A small change skips the issue and the plan, gets one
+reviewer, and leaves the range gates to CI where CI must pass. The full
 route: intent to ID'd acceptance lines, one question round, a plan,
 tests first, the stop gate during work, the range gates, a Standards and
 a Spec review in fresh contexts, a PR, and a queued auto-merge for a
