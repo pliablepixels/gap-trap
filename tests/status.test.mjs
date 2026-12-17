@@ -90,6 +90,23 @@ describe('status.sh', () => {
     assert.doesNotMatch(rig().run().out, /^this repo:/m);
   });
 
+  it('says refine is due once fixes pile up in one scope, and stops after a refine', () => {
+    const { repo, run } = rig();
+    const fix = (n, subject) => { for (let i = 0; i < n; i++) commit(repo, { 'a.txt': `${subject}${i}${Math.random()}` }, subject); };
+    fix(4, 'fix(montage): x');
+    fix(2, 'fix: y');
+    assert.doesNotMatch(run().out, /^refine:/m);
+    fix(1, 'fix(montage): x');
+    assert.match(run().out, /^refine: due: 5 fixes in montage since \d{4}-\d\d-\d\d; run \/gap-trap refine$/m);
+    commit(repo, { 'a.txt': 'mined' }, 'docs(agents): lessons, history-mined');
+    assert.doesNotMatch(run().out, /^refine:/m);
+    const row = (at) => `${at}\tabc\tstop\t-\t-\t-\tred\t-\tstop-gate\t0\t0\tgate: x\n`;
+    writeFiles(repo, { '.git/gap-trap-runs.tsv': row('2001-01-01T00:00:00Z').repeat(5) });
+    assert.doesNotMatch(run().out, /^refine:/m, 'older than the refine');
+    writeFiles(repo, { '.git/gap-trap-runs.tsv': row('2999-01-01T00:00:00Z').repeat(5) });
+    assert.match(run().out, /^refine: due: 5 red gate runs in the ledger since/m);
+  });
+
   it('says slop-mop is not installed, and does not fail', () => {
     const { run } = rig({ slop: null });
     const { status, out } = run();

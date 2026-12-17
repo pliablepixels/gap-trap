@@ -49,7 +49,8 @@ or the full history the first time. Run the probes in
 
 `sh scripts/run-ledger.sh summary --since <date of that commit>`. It
 holds what build and review runs caught before merge, which no commit
-shows. An empty ledger is a finding for the report, not a proposal. For
+shows, and a `mode=stop` line each time the stop gate blocked an agent in
+any session. An empty ledger is a finding for the report, not a proposal. For
 each signal, read the runs behind it before proposing:
 
 | Signal | Verdict |
@@ -58,12 +59,15 @@ each signal, read the runs behind it before proposing:
 | One gate red in most runs, fixed each time | the rule is unclear where the agent reads it, or the gate fires late: reword the rule or move the check into the stop gate |
 | One gate red and the run stopped there, 2+ times | the gate may be wrong: reproduce one failure by hand (M2) |
 | Runs stopping at one step, 3+ times | that step's brief or precondition, not the code |
+| One failing line or test in 3+ stop-gate lines | a fact agents keep missing: a domain entry or a contract Never line |
 | `full` tier for changes whose reviews found nothing | the size limits in `scripts/scope.sh` are too tight |
 | `small` tier runs whose review found must-fix defects | the limits are too loose, or a path belongs in `GT_HUMAN_PATHS` |
 
 Quote the ledger lines as the evidence. The ledger is local to the
-clone, so say how many runs it holds; under ten is too few to delete a
-rule on.
+clone, so say how many build and review runs it holds; under ten is too few
+to delete a rule on. `status` prints `refine: due` when fixes in one scope
+or red runs pile up after the last `history-mined` commit: start with the
+scope it names.
 
 ## 6. Cost
 

@@ -5,6 +5,8 @@
 #   auto: on | off          whether plain requests run as build or review here
 #   this repo: ...          gate scripts this repo lacks or has an old copy
 #                           of; no line when there are none
+#   refine: due ...         fixes piled up since the last refine; no line when
+#                           they have not
 #   gap-trap: ...           whether GitHub has a newer gap-trap
 #   slop-mop: ...           whether GitHub has a newer slop-mop
 #
@@ -44,6 +46,32 @@ fi
 # ---- this repo -------------------------------------------------------------
 gates=$(sh "$self/sync-gates.sh" --check 2>/dev/null | tr '\n' ';' | sed 's/;$//; s/;/; /g')
 [ -z "$gates" ] || echo "this repo: gate scripts $gates; run /gap-trap update"
+
+# ---- refine ----------------------------------------------------------------
+# The last refine is the last commit whose message says history-mined; before
+# the first one, the commit that added the framework. Due means GT_REFINE_FIXES
+# (5) fixes in one scope since then, four times that in all, or that many
+# ledger lines with a red gate.
+if [ -n "${top:-}" ] && [ -f "$top/AGENTS.project.md" ]; then
+  since=$(git log -1 --grep=history-mined --format=%H)
+  [ -n "$since" ] || since=$(git log --diff-filter=A --format=%H -- "$top/AGENTS.project.md" | tail -n 1)
+  if [ -n "$since" ]; then
+    day=$(TZ=UTC0 git log -1 --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd "$since")
+    ledger=${GT_LEDGER:-$dir/gap-trap-runs.tsv}
+    reds=0
+    [ ! -f "$ledger" ] || reds=$(awk -F'\t' -v s="$day" '$1 > s && $9 != "-"' "$ledger" | grep -c .)
+    git log --no-merges --format=%s "$since..HEAD" | awk -v t="${GT_REFINE_FIXES:-5}" -v reds="$reds" -v day="${day%T*}" '
+      /^fix(\([^)]*\))?!?:/ { all++; if (match($0, /\([^)]*\)/) && RSTART == 4) n[substr($0, 5, RLENGTH - 2)]++ }
+      END {
+        for (k in n) if (n[k] > n[top] + 0 || (n[k] == n[top] && k < top)) top = k
+        why = ""
+        if (n[top] + 0 >= t) why = n[top] " fixes in " top
+        else if (all + 0 >= 4 * t) why = all " fixes"
+        if (reds + 0 >= t) why = why (why ? ", " : "") reds " red gate runs in the ledger"
+        if (why) print "refine: due: " why " since " day "; run /gap-trap refine"
+      }'
+  fi
+fi
 
 # ---- gap-trap --------------------------------------------------------------
 line=$(sh "$self/update.sh" --check 2>&1 | head -n 1 | sed 's/^update: //')
