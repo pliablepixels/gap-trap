@@ -1,6 +1,7 @@
 // Tamper gate. Each case is one way a range can weaken what the other gates
 // read, plus the passes and the code-owner override.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { GATES, commit, git, makeRepo, sh } from './helpers.mjs';
@@ -55,6 +56,35 @@ describe('tamper-gate.sh', () => {
     assert.equal(status, 1, out);
     assert.match(out, /::error title=Protected path changed::\.github\/workflows\/ci\.yml/);
     assert.match(out, /::error title=Protected path changed::scripts\/tamper-gate\.sh/);
+  });
+
+  it('passes a baseline whose counts only fall, and fails one that rises or gains a key', () => {
+    const base = '{\n  "a": 5,\n  "b": 3,\n  "c": 1\n}\n';
+    const at = (next, file = '.lint-baseline.json', from = base) => {
+      const dir = repo({ [file]: from });
+      commit(dir, { [file]: next }, 'chore: baseline');
+      return gate(dir);
+    };
+    for (const next of [base.replace('5', '4'), base.replace('3,', '3').replace(',\n  "c": 1', ''), '{\n  "a": 4,\n  "b": 0,\n  "c": 1\n}\n']) {
+      const { status, out } = at(next);
+      assert.equal(status, 0, out);
+    }
+    for (const next of [base.replace('5', '6'), base.replace('1\n', '1,\n  "d": 2\n'), '{\n  "a": 4,\n  "b": 4,\n  "c": 1\n}\n', base.replace('"a": 5', '"z": 4'), base.replace('5', 'null'), null]) {
+      const { status, out } = at(next);
+      assert.equal(status, 1, `${next}: ${out}`);
+      assert.match(out, /Protected path changed::\.lint-baseline\.json/);
+    }
+    assert.equal(at('todo 2\n', '.ratchet-baseline', 'todo 3\n').status, 0);
+    assert.equal(at('todo 4\n', '.ratchet-baseline', 'todo 3\n').status, 1);
+  });
+
+  it('always protects gap-trap.conf, and ignores an approval written there', () => {
+    const dir = repo();
+    const conf = "GT_PROTECTED='^nothing$'\nGT_GATE_CHANGE_APPROVED=1\n";
+    commit(dir, { 'scripts/gap-trap.conf': conf, 'scripts/tamper-gate.sh': readFileSync(script, 'utf8') }, 'chore: conf');
+    const { status, out } = sh('scripts/tamper-gate.sh', ['main', 'HEAD'], { cwd: dir, env: { ...process.env, GT_GATE_CHANGE_APPROVED: '' } });
+    assert.equal(status, 1, out);
+    assert.match(out, /::error title=Protected path changed::scripts\/gap-trap\.conf/);
   });
 
   it('protects the scope script, which decides the steps a run may skip', () => {

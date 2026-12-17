@@ -43,6 +43,7 @@ describe('scope.sh', () => {
     assert.match(out, /^scope: tier small: 1 code files, 2 code lines, 1 test files, 0 doc files/m);
     assert.match(out, /^ {2}run {3}tests-first +/m);
     assert.match(out, /^ {2}skip {2}plan +/m);
+    assert.match(out, /^ {2}skip {2}pr-gates +left to CI/m);
     assert.match(out, /^ {2}run {3}review +/m);
     assert.doesNotMatch(out, /ci-review|local-review/);
   });
@@ -82,6 +83,14 @@ describe('scope.sh', () => {
     const { out } = scope(branch({ 'AGENTS.md': 'Rules, looser.\n' }, 'docs: rules'));
     assert.match(out, /^scope: tier full: the tamper gate has findings$/m);
     assert.match(out, /^scope: risk high$/m);
+  });
+
+  it('keeps a change small when its only tamper finding is a weak assertion', () => {
+    const weak = { 'src/a.js': 'export const a = 2;\n', 'src/a.test.js': 'expect(a).toBe(2);\nexpect(a).toBeDefined();\n' };
+    const { out } = scope(branch(weak));
+    assert.match(out, /^scope: tier small: /m);
+    assert.match(out, /^scope: risk low$/m);
+    assert.match(scope(branch({ ...weak, 'src/a.test.js': null })).out, /^scope: risk high$/m);
   });
 
   it('never calls a playbook change docs: agents read it as instructions', () => {

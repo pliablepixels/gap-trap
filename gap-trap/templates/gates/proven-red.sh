@@ -25,6 +25,9 @@
 set -u
 
 # ---- config ---------------------------------------------------------------
+# This repo's settings. A value there wins over the defaults below.
+conf="$(dirname "$0")/gap-trap.conf"
+[ -f "$conf" ] && . "$conf"
 APP_DIR=${GT_APP_DIR:-.}                            # ADAPT: where the test command runs
 # ADAPT: which changed paths are unit tests (proven), end-to-end tests (real
 # tests that need a live server, so they skip with a warning), test support
@@ -56,6 +59,7 @@ ASSERTION_RE=${GT_ASSERTION_RE:-'AssertionError|AssertionFailedError|assertion f
 # Evidence the runner started at all. A non-zero status without it is a broken
 # command or a broken worktree, not a test going red.
 RAN_RE=${GT_RAN_RE:-'--- FAIL|--- PASS|^ok[[:space:]]|^FAIL|^PASS|build failed|setup failed|Test Files|Tests[[:space:]]|passed|failed|error|no test files|Ran [0-9]+ test'}
+command -v proven_red_run_tests >/dev/null && run_tests() { proven_red_run_tests "$@"; }
 # ---- end config -----------------------------------------------------------
 
 base=$1; head=$2; shift 2

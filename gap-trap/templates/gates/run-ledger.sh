@@ -1,6 +1,6 @@
 #!/bin/sh
 # Run ledger, reference from gap-trap. Records one line per build or review
-# run: what tier it took, which gates went red, what the reviews found, and
+# run, and one (mode=stop) each time the stop gate blocks an agent: what tier it took, which gates went red, what the reviews found, and
 # where it stopped. A finding that is fixed before merge leaves no commit, so
 # without this refine cannot see what the gates and reviews catch, or which
 # step keeps failing (reference/refine.md, the run ledger step).
@@ -9,8 +9,8 @@
 #        red=docs-gate,proven-red standards=0 spec=2 finding='spec: ...'
 #   sh run-ledger.sh summary [--since 2026-12-01]
 #
-# Fields for `add`: mode (build, review) and status (done, stopped, pass,
-# fail) are required. ref is the issue or PR. step is where a stopped run
+# Fields for `add`: mode (build, review, stop) and status (done, stopped, pass,
+# fail, red) are required. ref is the issue or PR. step is where a stopped run
 # stopped. red is a comma list of the gates that went red at any point in the
 # run, fixed later or not. standards and spec count the review findings.
 # finding may repeat: one must-fix finding each, starting with its axis.
@@ -25,6 +25,9 @@
 # Exit codes: 0 recorded or summarized, 2 bad arguments or no place to write.
 set -u
 
+# This repo's settings. A value there wins over the defaults.
+conf="$(dirname "$0")/gap-trap.conf"
+[ -f "$conf" ] && . "$conf"
 file=${GT_LEDGER:-}
 if [ -z "$file" ]; then
   common=$(git rev-parse --git-common-dir 2>/dev/null) || { echo "run-ledger: not in a git repository, and GT_LEDGER is not set"; exit 2; }

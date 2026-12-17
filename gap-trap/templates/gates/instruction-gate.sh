@@ -16,6 +16,9 @@
 set -u
 
 # ---- config ---------------------------------------------------------------
+# This repo's settings. A value there wins over the defaults below.
+conf="$(dirname "$0")/gap-trap.conf"
+[ -f "$conf" ] && . "$conf"
 SRC_DIR=${GT_SRC_DIR:-src}                 # ADAPT: source tree contracts name
 SOURCE_EXT=${GT_SOURCE_EXT:-'\.(go|py|rs|ts|tsx|js|java|kt|rb|swift|cs|php)$'}
 TEST_PATH_RE=${GT_TEST_PATH_RE:-'(^|/)(__tests__|tests?|spec)(/|$)|_test\.|\.test\.|^test_|Test\.'}

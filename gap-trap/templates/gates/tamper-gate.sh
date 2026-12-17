@@ -3,7 +3,8 @@
 # things they read hold: the gate scripts, their baselines, the CI workflow,
 # the rules, and the tests themselves. For a range base..head it compares the
 # fork point to head and fails when the range
-#   a) changes a protected path (gates, baselines, workflows, rule files),
+#   a) changes a protected path (gates, baselines, workflows, rule files); a
+#      baseline whose counts only fall is fine,
 #   b) deletes a test file, or renames it to a name that is no longer a test,
 #   c) adds a skip or focus marker to a test file,
 #   d) removes more assertion lines than it adds in a test file still present,
@@ -26,8 +27,16 @@
 set -u
 
 # ---- config ---------------------------------------------------------------
+# The approval comes from CI only, so read it before the config file can set it.
+approved=${GT_GATE_CHANGE_APPROVED:-}
+# This repo's settings. A value there wins over the defaults below.
+conf="$(dirname "$0")/gap-trap.conf"
+[ -f "$conf" ] && . "$conf"
 # ADAPT: paths only a reviewed gate change may touch.
-PROTECTED_RE=${GT_PROTECTED:-'^scripts/[^/]*(gate|check|proven-red|ratchet|trace|mutation|scope)[^/]*$|^scripts/auto\.sh$|(^|/)[^/]*-baseline\.json$|(^|/)\.ratchet-(baseline|counters)$|(^|/)\.mutation-targets$|^\.codex/|(^|/)(eslint\.config\.[cm]?[jt]s|\.eslintrc[^/]*|(vitest|vite|jest|playwright)\.config\.[cm]?[jt]s|tsconfig[^/]*\.json|package\.json|pyproject\.toml|pytest\.ini|setup\.cfg|tox\.ini|mypy\.ini|ruff\.toml|\.golangci\.ya?ml|Makefile)$|^\.github/workflows/|^AGENTS(\.project)?\.md$|(^|/)CLAUDE\.md$|^\.claude/settings\.json$|(^|/)CODEOWNERS$|^\.githooks/'}
+PROTECTED_RE=${GT_PROTECTED:-'^scripts/[^/]*(gate|check|proven-red|ratchet|trace|mutation|scope)[^/]*$|^scripts/(auto|run-ledger)\.sh$|(^|/)[^/]*-baseline\.json$|(^|/)\.ratchet-(baseline|counters)$|(^|/)\.mutation-targets$|^\.codex/|(^|/)(eslint\.config\.[cm]?[jt]s|\.eslintrc[^/]*|(vitest|vite|jest|playwright)\.config\.[cm]?[jt]s|tsconfig[^/]*\.json|package\.json|pyproject\.toml|pytest\.ini|setup\.cfg|tox\.ini|mypy\.ini|ruff\.toml|\.golangci\.ya?ml|Makefile)$|^\.github/workflows/|^AGENTS(\.project)?\.md$|(^|/)CLAUDE\.md$|^\.claude/settings\.json$|(^|/)CODEOWNERS$|^\.githooks/'}
+# The ratchet baselines among them. A change that only lowers or drops counts
+# makes the ratchet stricter, so it is not a finding.
+BASELINE_RE=${GT_BASELINE_RE:-'(^|/)[^/]*-baseline\.json$|(^|/)\.ratchet-baseline$'}
 # ADAPT: which paths are test files.
 TEST_RE=${GT_TEST:-'(_test\.go|_test\.py|(^|/)test_[^/]+\.py|\.(test|spec)\.[cm]?[jt]sx?|_spec\.rb|_test\.rb|(^|/)test_[^/]+\.rb|Tests?\.(java|kt)|IT\.java|Tests?\.cs|_test\.rs|(^|/)tests/[^/]+\.rs)$'}
 # Added lines that switch a test off, or switch every other test off.
@@ -52,10 +61,39 @@ findings=''
 add() { findings="$findings
 $1"; }
 
+# True when every changed line of a baseline is a count that fell, held, or
+# went away. Lines pair up inside one hunk, so a count that moved to another
+# entry is not read as a fall.
+only_lowered() {
+  git diff -U0 --no-color --no-ext-diff --no-textconv "$fork" "$head" -- "$1" | awk '
+    function check(  i, j) {
+      for (i = j = 1; i <= added; i++) {
+        while (j <= removed && ok[j] != nk[i]) j++
+        if (j > removed || nv[i] + 0 > ov[j] + 0) bad = 1
+        j++
+      }
+      added = removed = 0
+    }
+    /^(deleted|new) file/ { bad = 1 }
+    /^@@/ { check(); hunk = 1; next }
+    !hunk { next }
+    /^[-+]/ {
+      line = substr($0, 2); gsub(/[ \t,]+$/, "", line)
+      if (line !~ /[ \t:][0-9]+$/) { bad = 1; next }
+      value = line; sub(/^.*[^0-9]/, "", value)
+      sub(/[0-9]+$/, "", line)
+      if (/^-/) { ok[++removed] = line; ov[removed] = value } else { nk[++added] = line; nv[added] = value }
+    }
+    END { check(); exit(bad || !hunk) }'
+}
+
+# gap-trap.conf is always protected: it can set PROTECTED_RE itself.
 while IFS= read -r f; do
-  [ -n "$f" ] && add "Protected path changed::$f: a gate, baseline, workflow, or rule file changed"
+  [ -n "$f" ] || continue
+  printf '%s\n' "$f" | grep -qE -- "$BASELINE_RE" && only_lowered "$f" && continue
+  add "Protected path changed::$f: a gate, baseline, workflow, or rule file changed"
 done <<EOF
-$(printf '%s\n' "$changed" | grep -E -- "$PROTECTED_RE")
+$(printf '%s\n' "$changed" | grep -E -e "$PROTECTED_RE" -e '(^|/)gap-trap\.conf$')
 EOF
 
 # D<TAB>path, or R<score><TAB>old<TAB>new.
@@ -117,7 +155,7 @@ if [ -z "$findings" ]; then
   exit 0
 fi
 level=error
-[ "${GT_GATE_CHANGE_APPROVED:-}" = "1" ] && level=warning
+[ "$approved" = "1" ] && level=warning
 printf '%s\n' "$findings" | while IFS= read -r line; do
   echo "::$level title=${line%%::*}::${line#*::}"
 done

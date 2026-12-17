@@ -19,6 +19,9 @@
 set -u
 
 # ---- config ---------------------------------------------------------------
+# This repo's settings. A value there wins over the defaults below.
+conf="$(dirname "$0")/gap-trap.conf"
+[ -f "$conf" ] && . "$conf"
 APP_DIR=${GT_APP_DIR:-.}                            # ADAPT: where the test command runs
 # ADAPT: which changed paths are unit tests. Keep it the same as proven-red.sh.
 UNIT_TEST_RE=${GT_UNIT_TEST_RE:-'(_test\.go|_test\.py|/test_[^/]+\.py|\.(test|spec)\.[cm]?[jt]sx?|_spec\.rb|Test\.java|Tests?\.cs|_test\.rs)$'}
@@ -30,6 +33,7 @@ run_tests() {   # $1 = one changed unit test path relative to APP_DIR
   # python -m pytest "$1"
   # cargo test            # rust: cannot select by file; runs all
 }
+command -v flake_check_run_tests >/dev/null && run_tests() { flake_check_run_tests "$@"; }
 # ---- end config -----------------------------------------------------------
 
 [ "$#" -eq 2 ] || { echo "usage: sh flake-check.sh <base> <head>"; exit 2; }

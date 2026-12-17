@@ -25,6 +25,9 @@
 set -u
 
 # ---- config ---------------------------------------------------------------
+# This repo's settings. A value there wins over the defaults below.
+conf="$(dirname "$0")/gap-trap.conf"
+[ -f "$conf" ] && . "$conf"
 TARGETS=${1:-${GT_MUTATION_TARGETS:-.mutation-targets}}   # ADAPT: where the targets live
 # ---- end config -----------------------------------------------------------
 

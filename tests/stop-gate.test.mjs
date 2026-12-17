@@ -1,7 +1,7 @@
 // Stop gate. The Claude Code Stop hook that refuses to let the agent end its
 // turn over a red gate, and lets go after GT_STOP_MAX tries so it cannot loop.
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { GATES, commit, git, makeRepo, run, tempDir, writeFiles } from './helpers.mjs';
@@ -97,7 +97,7 @@ describe('stop-gate.sh', () => {
     assert.equal(stop(dir, 'exit 1').status, 2, 'another gate command runs');
   });
 
-  it('runs again after an edit, a new file, or a commit since the green run', () => {
+  it('runs again after an edit, a new file, a deletion, or a mode change since the green run', () => {
     const dir = makeRepo({ 'a.txt': 'a\n' });
     git(dir, 'checkout', '-qb', 'gt/1-thing');
     const gate = gateWithRc();
@@ -112,9 +112,62 @@ describe('stop-gate.sh', () => {
     greenThenChange(() => writeFiles(dir, { 'a.txt': 'c\n' }));
     greenThenChange(() => writeFiles(dir, { 'new.txt': 'n\n' }));
     greenThenChange(() => writeFiles(dir, { 'new.txt': 'm\n' }));
-    greenThenChange(() => {
-      git(dir, 'add', '-A');
-      git(dir, 'commit', '-qm', 'wip');
-    });
+    greenThenChange(() => chmodSync(path.join(dir, 'new.txt'), 0o755));
+    greenThenChange(() => rmSync(path.join(dir, 'new.txt')));
+  });
+
+  it('does not run again when the only change since the green run is a commit', () => {
+    const dir = makeRepo({ 'a.txt': 'a\n' });
+    git(dir, 'checkout', '-qb', 'gt/1-thing');
+    writeFiles(dir, { 'a.txt': 'b\n', 'caf\u00e9.txt': 'n\n' });
+    const gate = gateWithRc();
+    gate.set(0);
+    assert.equal(stop(dir, gate.cmd).status, 0);
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-qm', 'feat: thing');
+    gate.set(1);
+    const { status, out } = stop(dir, gate.cmd);
+    assert.equal(status, 0, out);
+    assert.match(out, /2 changed file\(s\), unchanged since the last green run/);
+    commit(dir, { 'caf\u00e9.txt': 'edited\n' }, 'feat: more');
+    assert.equal(stop(dir, gate.cmd).status, 2, 'a committed edit runs the gates');
+  });
+
+  it('runs GT_DOCS_GATES_CMD when only documentation changed, and the full set otherwise', () => {
+    const dir = makeRepo({ 'README.md': 'a\n', 'a.js': 'a\n' });
+    const docs = { GT_DOCS_GATES_CMD: 'exit 0' };
+    writeFiles(dir, { 'README.md': 'b\n' });
+    assert.equal(stop(dir, 'exit 1', docs).status, 0);
+    assert.equal(stop(dir, 'exit 1').status, 2, 'unset, docs run the full set');
+    writeFiles(dir, { 'a.js': 'b\n' });
+    assert.equal(stop(dir, 'exit 1', docs).status, 2);
+    commit(dir, { 'a.js': 'a\n' }, 'x');
+    rmSync(path.join(dir, 'a.js'));
+    writeFiles(dir, { 'README.md': 'c\n' });
+    assert.equal(stop(dir, 'exit 1', docs).status, 2, 'a deleted source file is not docs');
+  });
+
+  it('takes its commands from gap-trap.conf beside it', () => {
+    const dir = makeRepo({ 'a.txt': 'a\n' });
+    cpSync(script, path.join(dir, 'scripts/stop-gate.sh'));
+    writeFiles(dir, { 'scripts/gap-trap.conf': 'stop_gate_run_gates() { echo "from conf: $*"; return 1; }\n' });
+    const { status, out } = run('sh', ['scripts/stop-gate.sh'], { cwd: dir, env: { ...process.env, GT_GATES_CMD: '' } });
+    assert.equal(status, 2, out);
+    assert.match(out, /from conf: a?.*scripts\/gap-trap\.conf/);
+  });
+
+  it('records the first block of a red streak in the run ledger', () => {
+    const dir = makeRepo({ 'a.txt': 'a\n' });
+    const file = path.join(dir, '.git/gap-trap-runs.tsv');
+    writeFiles(dir, { 'a.txt': 'b\n' });
+    const red = 'echo noise; printf "\\033[31mFAIL\\033[0m a.test.js > adds\\n"; echo tail; exit 1';
+    stop(dir, 'exit 0');
+    assert.ok(!existsSync(file));
+    writeFiles(dir, { 'a.txt': 'c\n' });
+    stop(dir, red);
+    stop(dir, red);
+    const rows = readFileSync(file, 'utf8').trimEnd().split('\n').map((l) => l.split('\t'));
+    assert.equal(rows.length, 1);
+    assert.deepEqual([rows[0][2], rows[0][6], rows[0][8], rows[0][11]], ['stop', 'red', 'stop-gate', 'gate: FAIL a.test.js > adds']);
   });
 });

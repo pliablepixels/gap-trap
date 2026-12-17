@@ -24,6 +24,9 @@
 # Exit codes: 0 within baseline, 1 a count grew or drifted, 2 the ratchet
 # could not run (broken counter, missing counters or baseline file).
 set -u
+# This repo's settings. A value there wins over the defaults below.
+conf="$(dirname "$0")/gap-trap.conf"
+[ -f "$conf" ] && . "$conf"
 COUNTERS=${GT_RATCHET_COUNTERS:-.ratchet-counters}
 BASELINE=${GT_RATCHET_BASELINE:-.ratchet-baseline}
 SLACK=5

@@ -21,7 +21,7 @@
 # and a person can still merge past it.
 # ADAPT: the CI workflow name in `workflows:`, the model. The human-only
 # paths, and the file and line counts above which a change takes the full
-# route, are config in scripts/scope.sh.
+# route, are settings in scripts/gap-trap.conf.
 name: Agent loop
 
 on:

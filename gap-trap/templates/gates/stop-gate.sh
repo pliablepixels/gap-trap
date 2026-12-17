@@ -16,10 +16,16 @@
 # Subagents end with SubagentStop, not Stop, so wire the same command under
 # both or a subagent's "done" is ungated.
 #
-# A green run leaves a stamp of the working state (HEAD, the diff against it,
-# every untracked file, and GT_GATES_CMD), and a later run on the same state passes without
-# running the gates again. So an agent can verify by running this script
-# itself, and the hook at the end of its turn costs nothing.
+# A green run leaves a stamp: the commit the branch forked from, and the
+# content of every file changed since. A later run on the same content passes
+# without running the gates again, so an agent can verify by running this
+# script itself, commit, and end its turn, and the gates run once.
+#
+# A change to documentation and instruction files alone runs
+# GT_DOCS_GATES_CMD when the repo sets it.
+#
+# The first block of a red streak goes into the run ledger, so refine sees
+# what ordinary sessions trip over and not only build runs.
 #
 # A gate that stays red would block forever, so after GT_STOP_MAX blocks in a
 # row the hook lets the agent stop and prints that the gates are still red;
@@ -29,16 +35,22 @@
 set -u
 
 # ---- config ---------------------------------------------------------------
+# This repo's settings. A value there wins over the defaults below.
+here=$(cd "$(dirname "$0")" && pwd)
+conf="$here/gap-trap.conf"
+[ -f "$conf" ] && . "$conf"
 STOP_MAX=${GT_STOP_MAX:-3}
+# Same pattern as scope.sh.
+DOC_RE=${GT_DOC_RE:-'(^|/)docs?/|\.(md|mdx|rst|adoc)$'}
 # ADAPT: the gates covering a change: the tests related to the changed files,
 # then gates:fast (the instruction gate, the ratchet, the type check). Changed
 # paths arrive as arguments.
 run_gates() {
-  if [ -n "${GT_GATES_CMD:-}" ]; then sh -c "$GT_GATES_CMD" stop-gate "$@"; return; fi
   npx vitest related --run "$@" && npm run --silent gates:fast
   # python -m pytest --testmon && sh scripts/instruction-gate.sh && sh scripts/ratchet.sh
   # go test $(printf '%s\n' "$@" | grep '\.go$' | xargs -n1 dirname | sort -u | sed 's|^|./|') && make gates-fast
 }
+command -v stop_gate_run_gates >/dev/null && run_gates() { stop_gate_run_gates "$@"; }
 # ---- end config -----------------------------------------------------------
 
 top=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
@@ -47,15 +59,18 @@ git_dir=$(git rev-parse --git-dir)
 count_file="$git_dir/gap-trap-stop-blocks"
 stamp_file="$git_dir/gap-trap-green"
 
-changed=$( {
-  git diff --name-only HEAD 2>/dev/null
-  git ls-files --others --exclude-standard
-  base=$(git rev-parse --abbrev-ref '@{upstream}' 2>/dev/null \
-    || git symbolic-ref -q --short refs/remotes/origin/HEAD \
-    || { git rev-parse -q --verify main >/dev/null && echo main; } \
-    || { git rev-parse -q --verify master >/dev/null && echo master; })
-  [ -n "$base" ] && git diff --name-only "$base...HEAD" 2>/dev/null
-} | sort -u | while IFS= read -r f; do [ -f "$f" ] && printf '%s\n' "$f"; done)
+base=$(git rev-parse --abbrev-ref '@{upstream}' 2>/dev/null \
+  || git symbolic-ref -q --short refs/remotes/origin/HEAD \
+  || { git rev-parse -q --verify main >/dev/null && echo main; } \
+  || { git rev-parse -q --verify master >/dev/null && echo master; })
+fork=$(git merge-base "${base:-HEAD}" HEAD 2>/dev/null || git rev-parse -q --verify HEAD)
+# Every path that differs from the fork point, deleted ones included.
+touched=$( {
+  git -c core.quotePath=false diff --name-only --no-renames HEAD 2>/dev/null
+  git -c core.quotePath=false ls-files --others --exclude-standard
+  [ -n "$fork" ] && git -c core.quotePath=false diff --name-only --no-renames "$fork" HEAD 2>/dev/null
+} | sort -u)
+changed=$(printf '%s\n' "$touched" | while IFS= read -r f; do [ -f "$f" ] && printf '%s\n' "$f"; done)
 
 if [ -z "$changed" ]; then
   rm -f "$count_file"
@@ -65,12 +80,13 @@ fi
 
 n=$(printf '%s\n' "$changed" | wc -l | tr -d ' ')
 state=$( {
-  printf '%s\n' "${GT_GATES_CMD:-}"
-  git rev-parse HEAD
-  git diff HEAD --binary
-  git ls-files --others --exclude-standard | while IFS= read -r f; do
-    printf '%s ' "$f"; git hash-object -- "$f"
+  printf '%s\n' "${GT_GATES_CMD:-}" "${GT_DOCS_GATES_CMD:-}" "$fork" "$touched"
+  printf '%s\n' "$touched" | while IFS= read -r f; do
+    if [ -x "$f" ]; then echo x; else echo -; fi
+    # A path that is no file is deleted, a link to a directory, or a submodule.
+    [ -f "$f" ] || { readlink "$f" || { [ -d "$f" ] && git -C "$f" rev-parse HEAD; } || echo gone; }
   done
+  printf '%s\n' "$changed" | git hash-object --stdin-paths
 } 2>/dev/null | git hash-object --stdin)
 if [ "$state" = "$(cat "$stamp_file" 2>/dev/null)" ]; then
   echo "stop-gate: $n changed file(s), unchanged since the last green run."
@@ -82,7 +98,13 @@ set -f; IFS='
 # shellcheck disable=SC2086
 set -- $changed
 set +f; unset IFS
-out=$(run_gates "$@" 2>&1)
+if [ -n "${GT_DOCS_GATES_CMD:-}" ] && ! printf '%s\n' "$touched" | grep -qvE -- "$DOC_RE"; then
+  out=$(sh -c "$GT_DOCS_GATES_CMD" stop-gate "$@" 2>&1)
+elif [ -n "${GT_GATES_CMD:-}" ]; then
+  out=$(sh -c "$GT_GATES_CMD" stop-gate "$@" 2>&1)
+else
+  out=$(run_gates "$@" 2>&1)
+fi
 status=$?
 
 if [ "$status" -eq 0 ]; then
@@ -99,6 +121,13 @@ if [ "$blocks" -gt "$STOP_MAX" ]; then
   exit 0
 fi
 echo "$blocks" > "$count_file"
+ledger="$here/run-ledger.sh"
+if [ "$blocks" -eq 1 ] && [ -f "$ledger" ]; then
+  esc=$(printf '\033')
+  plain=$(printf '%s\n' "$out" | sed "s/$esc\[[0-9;]*m//g" | grep '[^[:space:]]')
+  line=$(printf '%s\n' "$plain" | grep -m 1 -E 'FAIL|not ok|error TS|^E  |Error:' || printf '%s\n' "$plain" | tail -n 1)
+  sh "$ledger" add mode=stop status=red red=stop-gate "finding=gate: $(printf '%.200s' "$line")" >/dev/null 2>&1
+fi
 case $status in
   126|127|1[2-9][0-9]) why="the gates could not run (exit $status)" ;;
   *) why="a gate is red (exit $status)" ;;

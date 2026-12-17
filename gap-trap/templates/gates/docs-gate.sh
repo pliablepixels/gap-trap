@@ -21,6 +21,9 @@
 set -u
 
 # ---- config ---------------------------------------------------------------
+# This repo's settings. A value there wins over the defaults below.
+conf="$(dirname "$0")/gap-trap.conf"
+[ -f "$conf" ] && . "$conf"
 # ADAPT: which paths are documentation. Same pattern as scope.sh.
 DOC_RE=${GT_DOC_RE:-'(^|/)docs?/|\.(md|mdx|rst|adoc)$'}
 # Same pattern as the tamper gate's TEST_RE.

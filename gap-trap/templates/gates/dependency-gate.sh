@@ -17,6 +17,9 @@
 set -u
 
 # ---- config ---------------------------------------------------------------
+# This repo's settings. A value there wins over the defaults below.
+conf="$(dirname "$0")/gap-trap.conf"
+[ -f "$conf" ] && . "$conf"
 # ADAPT: which files declare dependencies.
 MANIFEST_RE=${GT_MANIFEST_RE:-'(^|/)(package\.json|requirements[^/]*\.txt|pyproject\.toml|Pipfile|go\.mod|Cargo\.toml|Gemfile|pom\.xml|build\.gradle(\.kts)?|[^/]+\.csproj|composer\.json|Package\.swift)$'}
 # ---- end config -----------------------------------------------------------

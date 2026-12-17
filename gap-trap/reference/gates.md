@@ -219,13 +219,21 @@ imports, so a gate that scans the tree (the instruction gate, the
 ratchet) never counts as related to anything and has to run every time.
 The full suite and build run once before push (P3) and in CI.
 
-A green run writes a stamp of the working state (HEAD, the diff, the
-untracked files, `GT_GATES_CMD`) to the git dir, and a run on the same
-state passes without running anything. P3 has the agent verify with the
+A green run writes a stamp to the git dir: the fork point, the content of
+every file changed since, and the gate commands. A run on the same content
+passes without running anything, also after a commit. P3 has the agent verify with the
 same script, so the hook at the end of its turn is free, and a turn that
 changed nothing since does not pay for the gates again. In an eval on a
 1,400-file repo, agents without this ran the full gates and a production
 build by hand on a one-line change, and then the hook ran the suite again.
+
+Set `GT_DOCS_GATES_CMD` to the instruction gate alone. A change that
+touches only documentation and instruction files runs that and nothing
+else. On that same repo the full covering set took 26 to 36 seconds.
+
+The first block of a red streak adds a `mode=stop` line to the run ledger
+with the first failing line of the output, so refine also sees the sessions
+that never ran `build`.
 
 Reference: `templates/gates/stop-gate.sh`, wired by
 `templates/claude-settings.json` into `.claude/settings.json`. Codex has
@@ -241,7 +249,8 @@ baselines, CI workflows, the instruction files, the harness settings,
 `CODEOWNERS`), deletes or renames away a test file, adds a skip or focus
 marker in a test, or removes more assertion lines than it adds in a test
 file that still exists. With `GT_GATE_CHANGE_APPROVED=1` each finding is
-a warning and it exits 0. CI sets that only from a
+a warning and it exits 0. A baseline whose counts only fall is no finding,
+because that makes the ratchet stricter. CI sets that only from a
 `gate-change-approved` label; the protection is `CODEOWNERS` on the same
 paths with code-owner review required in branch protection, so an agent
 cannot approve its own gate change. The CI job honours the label only
@@ -252,7 +261,9 @@ configs and `package.json`: emptying a lint config or pointing the runner
 at no tests turns every gate green without touching a gate file. Added
 assertions that prove only existence or truthiness (`toBeDefined()`,
 `assertIsNotNone`, a bare `assert x`) are findings too, since swapping
-`toBe(5)` for `toBeDefined()` keeps the assertion count. Setup writes the
+`toBe(5)` for `toBeDefined()` keeps the assertion count. A weak assertion
+fails the gate, and the author rewrites it; `scope.sh` does not count it as
+high risk, so it needs no person. Setup writes the
 `CODEOWNERS` lines and `GT_APPROVERS` with the maintainer's login.
 
 Reference: `templates/gates/tamper-gate.sh`.
@@ -302,7 +313,7 @@ Reference: `templates/gates/docs-gate.sh`, called by the `docs` job in
 Spec: a router, not a gate; it fails no change. For a range it prints a
 tier, a risk, and one line per build step: `run`, or `skip` with the
 reason. Tiers: `docs` when only documentation changed; `full` when the
-tamper gate has findings, a dependency manifest or a human-only path
+tamper gate has findings other than a weak assertion, a dependency manifest or a human-only path
 changed, or the code files or code lines pass `GT_SMALL_FILES` (5) or
 `GT_SMALL_LINES` (150), tests and docs not counted; `small` otherwise.
 Playbooks under `agents/` never count as docs. Risk is `high` for the
@@ -319,7 +330,7 @@ Reference: `templates/gates/scope.sh`. The tamper gate protects it.
 ## Run ledger
 
 Spec: not a gate. `add field=value ...` appends one tab-separated line
-per build or review run to `gap-trap-runs.tsv` in the git directory:
+per build or review run, and per red streak of the stop gate, to `gap-trap-runs.tsv` in the git directory:
 time, head, mode, issue or PR, tier, risk, status, the step a stopped
 run stopped at, the gates that went red, the two review finding counts,
 and the must-fix findings. `summary [--since <date>]` counts runs by
