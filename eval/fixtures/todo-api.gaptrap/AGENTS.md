@@ -49,7 +49,8 @@ tier; docs reference IDs, never copied text.
   unchanged since a green run it passes at once. Pre-commit and CI repeat
   the gates.
 - P4. Read failures and fix the cause. Never blindly retry.
-- P5. One logical change per conventional commit.
+- P5. One logical change per conventional commit. Gate: review; whether a
+  change is one logical change is a judgment no script makes.
 - P6. Verification runs direct commands. Tooling that transforms output,
   such as wrappers, compressors, or summarizers, is untrusted until
   validated once against raw output.
@@ -81,6 +82,7 @@ tier; docs reference IDs, never copied text.
   replacements, or speculative abstractions. Gate: the lint ratchet holds
   the count of over-long files.
 - C3. Never hardcode user-facing text; every locale updates together.
+  Gate: the repo's i18n lint where it has one, otherwise review.
 - C4. Never inline semantic values; constants live in their dedicated
   modules.
 - C5. New modules live in domain folders.
