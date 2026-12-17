@@ -138,7 +138,7 @@ describe('update.sh', () => {
     const target = path.join(home, '.agents/skills/gap-trap');
     mkdirSync(path.dirname(target), { recursive: true });
     cpSync(installed, target, { recursive: true });
-    writeFiles(home, { '.agents/.skill-lock.json': '{"skills":{"gap-trap":{}}}', 'bin/npx': '#!/bin/sh\necho "$@" > "$HOME/npx-args"\n[ -n "$NPX_FAILS" ] || cp "$REMOTE/gap-trap/new.md" "$HOME/.agents/skills/gap-trap/new.md"\n' });
+    writeFiles(home, { '.agents/.skill-lock.json': '{"skills":{"gap-trap":{"ref":"main"}}}', 'bin/npx': '#!/bin/sh\necho "$@" > "$HOME/npx-args"\n[ -n "$NPX_FAILS" ] || cp "$REMOTE/gap-trap/new.md" "$HOME/.agents/skills/gap-trap/new.md"\n' });
     chmodSync(path.join(home, 'bin/npx'), 0o755);
     const env = { HOME: home, REMOTE: remote, PATH: `${home}/bin:${process.env.PATH}` };
     const failed = update(target, remote, [], { ...env, NPX_FAILS: '1' });
@@ -148,5 +148,51 @@ describe('update.sh', () => {
     const { out } = update(target, remote, [], env);
     assert.match(out, /with the skills CLI/);
     assert.match(readFileSync(path.join(home, 'npx-args'), 'utf8'), /skills update gap-trap -g/);
+  });
+
+  // Without GT_UPDATE_REF the updater reads `stable`, which a release moves.
+  const released = (installed, remote, args = []) => update(installed, remote, args, { GT_UPDATE_REF: '' });
+  const release = (remote, tag) => { git(remote, 'tag', '-a', tag, '-m', tag); git(remote, 'branch', '-f', 'stable', tag); };
+
+  it('installs the latest release, names both versions, and leaves unreleased work on main alone', () => {
+    const { remote, installed } = published();
+    release(remote, 'v1.0.0');
+    commit(remote, { 'gap-trap/new.md': 'released\n' }, 'feat: in the release');
+    commit(remote, { 'CHANGELOG.md': 'x\n' }, 'chore: update CHANGELOG.md for v1.1.0');
+    release(remote, 'v1.1.0');
+    commit(remote, { 'gap-trap/new.md': 'unreleased\n' }, 'feat: not released');
+    const { status, out } = released(installed, remote);
+    assert.equal(status, 0, out);
+    assert.match(out, /update available: 1 newer commit\(s\) on GitHub \(installed v1\.0\.0, latest v1\.1\.0, \w+ feat: in the release/);
+    assert.equal(readFileSync(path.join(installed, 'new.md'), 'utf8'), 'released\n');
+    assert.match(released(installed, remote).out, /already at v1\.1\.0/);
+  });
+
+  it('never goes back from a copy of main to an older release, unless a ref is named', () => {
+    const { remote, installed } = published();
+    release(remote, 'v1.0.0');
+    commit(remote, { 'gap-trap/new.md': 'unreleased\n' }, 'feat: not released');
+    update(installed, remote);
+    const { status, out } = released(installed, remote);
+    assert.equal(status, 0, out);
+    assert.match(out, /^update: no update: .*from main\) is newer than the latest release \(v1\.0\.0/);
+    assert.ok(existsSync(path.join(installed, 'new.md')));
+    assert.equal(update(installed, remote, [], { GT_UPDATE_REF: 'v1.0.0' }).status, 0);
+    assert.ok(!existsSync(path.join(installed, 'new.md')));
+  });
+
+  it('does not call the skills CLI for a copy it installed from another branch', () => {
+    const { remote, installed } = published();
+    commit(remote, { 'gap-trap/new.md': 'x\n' }, 'feat: next version');
+    release(remote, 'v1.0.0');
+    const home = tempDir();
+    const target = path.join(home, '.agents/skills/gap-trap');
+    mkdirSync(path.dirname(target), { recursive: true });
+    cpSync(installed, target, { recursive: true });
+    writeFiles(home, { '.agents/.skill-lock.json': '{"skills":{"gap-trap":{}}}', 'bin/npx': '#!/bin/sh\necho called > "$HOME/npx-args"\n' });
+    chmodSync(path.join(home, 'bin/npx'), 0o755);
+    update(target, remote, [], { GT_UPDATE_REF: '', HOME: home, PATH: `${home}/bin:${process.env.PATH}` });
+    assert.ok(existsSync(path.join(target, 'new.md')));
+    assert.ok(!existsSync(path.join(home, 'npx-args')));
   });
 });

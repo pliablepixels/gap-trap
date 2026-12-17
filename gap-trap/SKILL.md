@@ -11,7 +11,7 @@ push, or a CI run when the rule breaks. A rule a script could check but
 that names no gate is a defect. The framework is the one described in
 `reference/framework.md`; read it before either mode.
 
-`update` replaces this skill with the current one from GitHub,
+`update` replaces this skill with the latest release from GitHub,
 `on` / `off` make plain requests run as `build` or `review`, and
 `status` shows which of those is set and whether an update waits; they
 are the last three sections here and are not among the four modes below.
@@ -254,7 +254,8 @@ approval for all three. Ask no questions. The user's one decision is
 whether to merge the PR that step 3 opens.
 
 1. Run `sh <this skill's directory>/update.sh` and show its lines. It
-   updates the copy the way it was installed and saves a copy with local
+   installs the latest release (the `stable` branch), or leaves a newer
+   copy from `main` alone. It updates the copy the way it was installed and saves a copy with local
    changes before it replaces it. It refuses a git checkout; there the
    user runs `git pull`.
 2. Run `sh <this skill's directory>/status.sh`. If its `slop-mop:` line
@@ -290,7 +291,7 @@ whether to merge the PR that step 3 opens.
       what was merged, each value you chose, and any gate left out. Never
       merge it.
    Without a remote, stop after the commits and name the branch.
-4. Report in a few lines: the commit installed, that it applies from the
+4. Report in a few lines: the release installed, that it applies from the
    next session (a harness loads its skills when a session starts), what
    happened to slop-mop, and the PR link or "this repo is current".
 
@@ -322,7 +323,7 @@ than the skill's, and is absent when there are none. `refine: due` names
 the scope where fixes piled up since the last refine; offer to run it, and
 it is absent when nothing is due. `gap-trap:` and
 `slop-mop:` say whether GitHub has something newer; only these two read
-the network. `update available` means GitHub is newer. Changes "not on
+the network. `update available` means there is a newer release. Changes "not on
 GitHub" are local edits or unpushed work; `/gap-trap update` saves them
 before it replaces the copy. Two `slop-mop:` lines with different
 directories mean two separate copies. It changes nothing.
