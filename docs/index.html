@@ -240,7 +240,7 @@ pre.code b { color: var(--gate); font-weight: 500; }
     <p class="tagline">gap-trap enforces best practices in a way agents can better understand and consistently follow.</p>
     <p class="tagline2">It is also self-improving. Agents will always make some mistakes, so every mistake that gets through becomes a new rule and check.</p>
     <a class="gh big" href="https://github.com/pliablepixels/gap-trap"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg><span>github.com/pliablepixels/gap-trap</span></a>
-    <p class="lead">Writes the rules for coding agents from the codebase, enforces them with scripts in CI, and has every bug fix add a rule and a check, so the rules improve over time. In spec-driven development it is the loop inside each task.</p>
+    <p class="lead">Writes the rules for coding agents from the codebase and enforces them with scripts that run before the agent can stop and again in CI. One command takes a request to a reviewed pull request. Every bug fix adds a rule and a check, so the rules improve over time. In spec-driven development it is the loop inside each task.</p>
   </div>
 </section>
 
@@ -334,11 +334,11 @@ pre.code b { color: var(--gate); font-weight: 500; }
 <section class="slide" aria-label="After: SDD with gap-trap" hidden>
   <div class="inner">
     <div class="eyebrow">After · gap-trap as the inner loop of SDD</div>
-    <h2>A rulebook agents can follow, enforced in CI</h2>
-    <p class="lead">The spec and tasks stay the same. Inside each task gap-trap adds three things: <b>a rulebook written for agents</b>, <b>checks in CI</b> that enforce it, and <b>self-improvement</b>, where every miss adds a new rule and check.</p>
+    <h2>A rulebook agents can follow, enforced by scripts</h2>
+    <p class="lead">The spec and tasks stay the same. Inside each task gap-trap adds four things: <b>a rulebook written for agents</b>, <b>checks</b> that run on the agent's machine and in CI, <b>a review by an agent that didn't write the code</b>, and <b>self-improvement</b>, where every miss adds a new rule and check.</p>
     <div class="sys">
       <div class="diagram">
-        <svg id="Asys" viewBox="0 0 820 510" role="img" aria-label="After: the same spec and tasks. Inside each task the agent reads a rulebook, CI checks reject bad changes, and both missed bugs and a periodic sweep add rules and checks.">
+        <svg id="Asys" viewBox="0 0 820 510" role="img" aria-label="After: the same spec and tasks. Inside each task the agent reads a rulebook, checks reject bad changes locally and in CI, a second agent reviews the result, and both missed bugs and a periodic sweep add rules and checks.">
           <defs>
             <marker id="Aah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="mk" d="M0 0L10 5L0 10z"/></marker>
             <marker id="AahG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="mk g" d="M0 0L10 5L0 10z"/></marker>
@@ -387,7 +387,7 @@ pre.code b { color: var(--gate); font-weight: 500; }
 
             <rect id="Agate" class="d-box gateb" x="400" y="95" width="200" height="160" rx="9"/>
             <rect class="d-stripes" x="401" y="96" width="198" height="10" fill="url(#Astripes)"/>
-            <text class="d-title" x="500" y="131" text-anchor="middle">CI checks</text>
+            <text class="d-title" x="500" y="131" text-anchor="middle">Checks: local, then CI</text>
             <circle class="ind" id="Ai1" cx="417" cy="155" r="6"/><text class="d-row" x="430" y="159">Used the approved path?</text>
             <circle class="ind" id="Ai2" cx="417" cy="180" r="6"/><text class="d-row" x="430" y="184">Test fails on old code?</text>
             <circle class="ind" id="Ai3" cx="417" cy="205" r="6"/><text class="d-row" x="430" y="209">Problem counts not up?</text>
@@ -398,8 +398,8 @@ pre.code b { color: var(--gate); font-weight: 500; }
             <text class="d-lbl f" x="392" y="312" text-anchor="middle">fail: error names rule + file</text>
 
             <rect id="Afin" class="d-box" x="650" y="145" width="95" height="60" rx="9"/>
-            <text class="d-title" x="697" y="172" text-anchor="middle">Task done</text>
-            <text class="d-sub" x="697" y="190" text-anchor="middle">on to the PR</text>
+            <text class="d-title" x="697" y="172" text-anchor="middle">Review</text>
+            <text class="d-sub" x="697" y="190" text-anchor="middle">another agent</text>
 
             <path class="d-edge" d="M697 205 V350 H220"/>
             <g class="commits">
@@ -407,7 +407,7 @@ pre.code b { color: var(--gate); font-weight: 500; }
               <circle cx="480" cy="350" r="4"/><circle cx="435" cy="350" r="4"/><circle cx="390" cy="350" r="4"/><circle cx="345" cy="350" r="4"/>
               <circle cx="300" cy="350" r="4"/><circle cx="255" cy="350" r="4"/>
             </g>
-            <text class="d-lbl" x="458" y="378" text-anchor="middle">git history</text>
+            <text class="d-lbl" x="458" y="378" text-anchor="middle">git history + run ledger</text>
             <rect id="Ascan" class="d-scan" x="640" y="336" width="44" height="28" rx="5"/>
             <path class="d-edge" d="M220 350 H192" marker-end="url(#Aah)"/>
             <rect class="d-box gateb" x="20" y="320" width="170" height="62" rx="9"/>
@@ -431,10 +431,10 @@ pre.code b { color: var(--gate); font-weight: 500; }
         <ol class="steps">
           <li><span class="num">STEP 1 OF 6</span><b>Spec and tasks, unchanged.</b> SDD still defines what to build. gap-trap works inside the "build a task" step.</li>
           <li><span class="num">STEP 2 OF 6</span><b>The agent loads the rulebook.</b> gap-trap wrote it from the code and git history. Rules are numbered, and any rule a script can check names that check. Contracts give one approved path per area. For example, all HTTP goes through <code>http.ts</code>, which adds the auth token, and all logging goes through the logger, which redacts tokens. The always-loaded part has a word cap.</li>
-          <li><span class="num">STEP 3 OF 6</span><b>A check rejects the change.</b> While debugging, the agent called <code>fetch()</code> directly and added <code>console.log(response)</code>, which would put the auth token in production logs. Two grep checks fail, one per contract, and the output names each rule and the file. The agent fixes it and tries again.</li>
-          <li><span class="num">STEP 4 OF 6</span><b>Checks pass and the PR merges.</b> All four checks are green. The PR description must include the spec's acceptance criteria, and a feature PR must link its spec or say why it has none. CI only checks that these are filled in. Whether the code meets them is the reviewer's call.</li>
+          <li><span class="num">STEP 3 OF 6</span><b>A check rejects the change.</b> While debugging, the agent called <code>fetch()</code> directly and added <code>console.log(response)</code>, which would put the auth token in production logs. When it tries to end its turn, the stop gate runs the checks. Two grep checks fail, one per contract, and the output names each rule and the file. The agent is sent back to fix it.</li>
+          <li><span class="num">STEP 4 OF 6</span><b>Checks pass, a second agent reviews, the PR opens.</b> The reviewer gets the diff and the acceptance criteria, not the author's account of the work. CI runs the checks again on the PR. A low-risk PR merges itself once the required checks pass. A high-risk one waits for a person.</li>
           <li><span class="num">STEP 5 OF 6</span><b>Self-improving: a miss becomes a rule.</b> When a bug, a review comment, or a wasted session shows a gap, the rulebook tells the agent to add a rule in the same PR as the fix, plus a check if a script can catch it. A person approves the rule change. After that, CI catches a repeat.</li>
-          <li><span class="num">STEP 6 OF 6</span><b>Periodic sweep.</b> Someone runs <code>/gap-trap refine</code>. It reads git history since the last sweep, finds reverts and areas that keep getting fixed, and opens one PR that proposes new checks and deletes rules that never prevented anything.</li>
+          <li><span class="num">STEP 6 OF 6</span><b>Periodic sweep.</b> Someone runs <code>/gap-trap refine</code>. It reads git history and the run ledger (a local log of which checks went red and what reviews found) since the last sweep. It It finds reverts and areas that keep getting fixed, then opens one PR that proposes new checks and deletes rules that never prevented anything.</li>
         </ol>
       </div>
     </div>
@@ -499,7 +499,7 @@ Gate:  instruction-gate test</pre>
 <!-- 4 -->
 <section class="slide" aria-label="The four checks" hidden>
   <div class="inner">
-    <div class="eyebrow">Part 2 · checks in CI</div>
+    <div class="eyebrow">Part 2 · checks on the code</div>
     <h2>Four checks, with and without</h2>
     <div class="checks">
       <article class="card">
@@ -531,10 +531,86 @@ Gate:  instruction-gate test</pre>
   </div>
 </section>
 
+<!-- 4b -->
+<section class="slide" aria-label="Checks on the agent" hidden>
+  <div class="inner">
+    <div class="eyebrow">Part 2 · checks on the agent</div>
+    <h2>The agent can't skip the checks or weaken them</h2>
+    <div class="checks">
+      <article class="card">
+        <header><span class="n">5</span><h3>Stop gate</h3><span class="how">hook in Claude Code</span></header>
+        <p class="what">When an agent tries to end its turn, the checks covering its change run. While one is red, it can't stop.</p>
+        <div class="ex without"><span class="lab">Without</span><p>The agent says "done, all tests pass". It never ran them.</p></div>
+        <div class="ex with"><span class="lab">With</span><p>The agent gets the failure back and keeps working: <code class="out">a gate is red (exit 1) over 3 changed file(s); fix the cause before stopping</code></p></div>
+        <p class="note">After three blocks in a row it lets the agent stop and tells it to report the red check. CI still refuses the change.</p>
+      </article>
+      <article class="card">
+        <header><span class="n">6</span><h3>Tamper gate</h3><span class="how">diff of rules, checks and tests</span></header>
+        <p class="what">A change to a check, a baseline, the CI files or the rules fails. So does deleting, skipping or loosening a test.</p>
+        <div class="ex without"><span class="lab">Without</span><p>Stuck on a red test, the agent changes <code>toBe(5)</code> to <code>toBeDefined()</code>. Everything is green.</p></div>
+        <div class="ex with"><span class="lab">With</span><p>The PR fails until a named approver adds the <code>gate-change-approved</code> label: <code class="out">Weak assertion: asserts only existence or truthiness (C6)</code></p></div>
+      </article>
+      <article class="card">
+        <header><span class="n">7</span><h3>Acceptance trace</h3><span class="how">PR description against the tests</span></header>
+        <p class="what">Each acceptance line has an ID, and a test changed in the PR must name that ID.</p>
+        <div class="ex without"><span class="lab">Without</span><p>The PR promises three behaviors and tests two. Nobody notices the third.</p></div>
+        <div class="ex with"><span class="lab">With</span><p>The PR fails and names the missing one: <code class="out">No test file changed in main..HEAD contains [A3]</code></p></div>
+      </article>
+      <article class="card">
+        <header><span class="n">8</span><h3>Dependencies, docs, flaky tests</h3><span class="how">three small checks</span></header>
+        <p class="what">Each one catches something a busy reviewer misses.</p>
+        <ul class="plain">
+          <li><b>Dependencies:</b> a new package needs a written reason.</li>
+          <li><b>Docs:</b> a feature or fix changes the docs, or says why none need to change.</li>
+          <li><b>Flaky tests:</b> each new or changed unit test file runs five times and must pass every time.</li>
+        </ul>
+      </article>
+    </div>
+    <p class="note">Codex has no stop gate hook here, so there the pre-commit hook and CI do the blocking. CI blocks a merge only once the jobs are required checks in branch protection.</p>
+  </div>
+</section>
+
+<!-- 4c -->
+<section class="slide" aria-label="Building a change" hidden>
+  <div class="inner">
+    <div class="eyebrow">Part 3 · building a change</div>
+    <h2>One command, and only the steps the change needs</h2>
+<pre class="code">/gap-trap build "let users export their saved searches as CSV"</pre>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Change</th><th>What runs</th><th>Agents</th></tr></thead>
+        <tbody>
+          <tr><td class="a">Docs only</td><td>The edit, the stop gate, a PR</td><td>3: work, check, open the PR</td></tr>
+          <tr><td class="a">Small<br><span class="note">up to 5 code files and 150 lines, adjustable</span></td><td>Acceptance lines, failing test first, the code, the stop gate, one review, a PR. CI runs the other checks</td><td>3: work, review, open the PR. A fourth runs the checks locally when CI doesn't require them</td></tr>
+          <tr><td class="a">Full<br><span class="note">anything else</span></td><td>All of that, plus an issue, a plan, and every check before the PR</td><td>A planner, one per task, a checker, two reviewers, one to open the PR</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="ba">
+      <div class="panel after">
+        <h3>How it decides</h3>
+        <ul class="plain">
+          <li><b>A script sets the size.</b> <code>scope.sh</code> reads the finished diff. It can move a change up to a bigger route, never down.</li>
+          <li><b>Some changes are always full.</b> A new dependency, a path you marked human-only, or a tamper finding, except a weak assertion, which the agent has to rewrite.</li>
+          <li><b>The author doesn't pick the reviewer's questions.</b> In Claude Code a fixed workflow script starts every agent and writes every brief.</li>
+        </ul>
+      </div>
+      <div class="panel after">
+        <h3>Where you come in</h3>
+        <ul class="plain">
+          <li><b>At the start,</b> for one round of questions, only if an answer changes what gets built.</li>
+          <li><b>At the merge,</b> if the change is high risk. Those same always-full changes get a <code>needs-human</code> label. Anything else queues auto-merge, whatever its size.</li>
+          <li><b>When it's stuck.</b> Red checks and review findings get one round of fixes. If that fails, the run stops and reports.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
 <!-- 5 -->
 <section class="slide" aria-label="Self-improving" hidden>
   <div class="inner">
-    <div class="eyebrow">Part 3 · self-improving</div>
+    <div class="eyebrow">Part 4 · self-improving</div>
     <h2>Every miss becomes a new check</h2>
     <p class="lead">Checks only catch what someone thought of. When something gets past them, the rulebook tells the agent to add a rule in the same PR as the fix, plus a check if a script can catch it. A person approves it. A periodic sweep finds lessons nobody recorded and proposes deleting rules that never caught anything.</p>
     <div class="ba">
@@ -552,20 +628,21 @@ Gate:  instruction-gate test</pre>
         <ol class="timeline">
           <li><span class="k">Miss</span><span>Same timezone bug ships.</span></li>
           <li><span class="k">Fix PR</span><span>Fixes the bug and adds a contract: dates go through <code>lib/date.ts</code>, never <code>toLocaleString</code>. Adds the grep check for it.</span></li>
-          <li><span class="k">Review</span><span>A maintainer approves the rule change like any diff.</span></li>
+          <li><span class="k">Review</span><span>The tamper gate holds the PR until a maintainer approves the rule change with a label.</span></li>
           <li class="done"><span class="k">Enforced</span><span>The next agent that formats a date by hand gets a CI failure that points it at <code>lib/date.ts</code>.</span></li>
         </ol>
       </div>
     </div>
     <div class="panel after sweep2">
-      <h3>Periodic sweep · <code>/gap-trap refine</code> reads git history since the last sweep</h3>
+      <h3>Periodic sweep · <code>/gap-trap refine</code> reads git history and the run ledger since the last sweep</h3>
       <div class="sw">
         <div><span class="k">Found</span> a reverted change<span class="to">→</span><b>adds a "don't retry this" note citing the commit</b></div>
-        <div><span class="k">Found</span> four fixes in the auth code<span class="to">→</span><b>records the fact those fixes kept missing</b></div>
+        <div><span class="k">Found</span> five fixes in the auth code<span class="to">→</span><b>records the fact those fixes kept missing</b></div>
         <div><span class="k">Found</span> a rule with no incident behind it<span class="to">→</span><b>proposes deleting the rule</b></div>
+        <div><span class="k">Found</span> the same review finding in three builds<span class="to">→</span><b>proposes a check for it</b></div>
       </div>
     </div>
-    <p class="note">Every sweep proposal must cite a commit, a count, or check output. The always-loaded files have a word cap, so new rules compete for space. The timezone story is an illustration.</p>
+    <p class="note"><code>/gap-trap status</code> says when a sweep is due: five fixes in one area, 20 overall, or five red runs since the last one. Every sweep proposal must cite a commit, a count, or check output. The always-loaded files have a word cap, so new rules compete for space. The timezone story is an illustration.</p>
   </div>
 </section>
 
@@ -575,34 +652,69 @@ Gate:  instruction-gate test</pre>
     <div class="eyebrow">Limits</div>
     <h2>What still needs people</h2>
     <div class="panel prbox">
-      <h3>What gap-trap does on every pull request</h3>
-      <p>Every change, whether written by an agent or a person, goes in as a pull request (PR). On each PR gap-trap:</p>
+      <h3>Who merges</h3>
+      <p>A change made with <code>/gap-trap build</code> goes in as a pull request, reviewed by an agent that didn't write it (docs-only changes skip the review).</p>
       <ul class="plain">
-        <li>runs the four checks, and blocks the merge if any fail</li>
-        <li>gives the PR description a template with sections for the spec's acceptance criteria and a link to the spec</li>
-        <li>fails if the acceptance section is empty, or if a feature PR has no spec link</li>
+        <li><b>Low risk:</b> auto-merge is queued and waits for the required CI checks. If your repo has auto-merge off, the PR waits for you.</li>
+        <li><b>High risk:</b> new dependencies, human-only paths, and changes to the checks or rules wait for a person.</li>
       </ul>
-      <p>A person still approves the PR. Scripts can't judge everything, so the reviewer covers the rest.</p>
+      <p>If you want to read every PR yourself, leave auto-merge off in the repo settings.</p>
     </div>
     <div class="ba">
       <div class="panel after">
-        <h3>When reviewing a PR, a person checks</h3>
+        <h3>What scripts can't judge</h3>
         <ul class="plain">
-          <li><b>Bug-fix PRs add a rule.</b> The agent is told to add a rule and a check with every fix, so the bug can't come back. No script forces it.</li>
-          <li><b>Rulebook edits don't weaken a rule.</b> CI flags a rule that points at deleted code. It won't flag "never" being softened to "avoid".</li>
-          <li><b>The acceptance criteria are right.</b> CI only checks the section isn't empty. Whether the criteria match the spec, and whether the code meets them, is the reviewer's call.</li>
-          <li><b>Existing tests weren't weakened.</b> Proven-red judges new tests closely. An existing test that was edited can slip through if another test in its file fails.</li>
+          <li><b>Whether the acceptance lines are right.</b> Checks confirm each line has a test. The review agent judges whether the code meets it. Only you know whether it's what you wanted.</li>
+          <li><b>Whether a rule change is a good one.</b> The tamper gate stops the PR and asks. Read the diff before you add the label.</li>
+          <li><b>Whether an edited test still tests the right thing.</b> Deleted, skipped and loosened tests fail. A changed expected value, such as 5 becoming 6, doesn't.</li>
+          <li><b>Whether a bug fix added a rule.</b> The agent is told to. No script forces it.</li>
         </ul>
       </div>
       <div class="panel after">
         <h3>Someone on the team owns</h3>
         <ul class="plain">
           <li><b>Making the checks required.</b> CI checks block a merge only if the repo's branch protection marks them as required.</li>
-          <li><b>Running the sweep.</b> Nothing schedules <code>/gap-trap refine</code>. Someone runs it after an incident or about once a month.</li>
+          <li><b>Running the sweep.</b> <code>/gap-trap status</code> says when it's due. Nothing runs <code>/gap-trap refine</code> for you.</li>
           <li><b>Reviewing the first contracts.</b> Setup writes them by reading the code. A wrong one misleads every later session, so check them carefully once.</li>
-          <li><b>Project-specific setup.</b> Which problem counts the ratchet tracks, and an optional mutation test (breaking code on purpose to confirm the tests notice).</li>
+          <li><b>Project settings.</b> What counts as small, which paths are human-only, and which problems the ratchet counts. The check scripts read theirs from <code>scripts/gap-trap.conf</code>.</li>
         </ul>
       </div>
+    </div>
+  </div>
+</section>
+
+<!-- 12b -->
+<section class="slide" aria-label="Install and use" hidden>
+  <div class="inner">
+    <div class="eyebrow">Getting started</div>
+    <h2>Install it, set up a repo, then build</h2>
+    <div class="ba">
+      <div class="panel after">
+        <h3>Install the latest release</h3>
+<pre class="code">npx skills add "pliablepixels/gap-trap#stable"</pre>
+        <p>Then, in a new Claude Code session in your repo:</p>
+<pre class="code">/gap-trap setup</pre>
+        <p>It reads the code, shows you a plan, and asks about anything it couldn't settle. Then it writes the rules and checks, proves each check can fail, and commits. It doesn't push.</p>
+        <p class="note">In Codex, type <code>$gap-trap</code> instead of <code>/gap-trap</code>. Setup and build need a top coding model: Opus or better in Claude Code.</p>
+      </div>
+      <div class="panel after">
+        <h3>Update</h3>
+<pre class="code">/gap-trap update</pre>
+        <p>This installs the latest <a href="https://github.com/pliablepixels/gap-trap/releases">release</a> of the skill. In a repo that uses gap-trap it also opens a PR with the new check scripts. Your settings stay in <code>scripts/gap-trap.conf</code>, which an update never overwrites.</p>
+        <p>Work in progress on <code>main</code> doesn't reach you until it's released.</p>
+      </div>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+        <tbody>
+          <tr><td><code>/gap-trap build "..."</code></td><td>Takes a request to a reviewed pull request</td></tr>
+          <tr><td><code>/gap-trap review 123</code></td><td>Runs the checks and the two reviews on someone else's PR, and reports. It never fixes or merges</td></tr>
+          <tr><td><code>/gap-trap on</code> / <code>off</code></td><td>Plain requests run as build or review in this clone, without typing the command</td></tr>
+          <tr><td><code>/gap-trap status</code></td><td>Shows what's on, what's out of date, and whether a sweep is due</td></tr>
+          <tr><td><code>/gap-trap refine</code></td><td>Runs the sweep and opens one PR with its proposals</td></tr>
+        </tbody>
+      </table>
     </div>
   </div>
 </section>
@@ -617,8 +729,11 @@ Gate:  instruction-gate test</pre>
         <thead><tr><th></th><th>SDD + instructions file</th><th>SDD + gap-trap</th></tr></thead>
         <tbody>
           <tr><td>What to build</td><td class="b">The spec</td><td class="a">The spec (unchanged)</td></tr>
-          <tr><td>Following the rules</td><td class="b">Probabilistic, less reliable as context fills</td><td class="a">Checkable rules must pass CI</td></tr>
+          <tr><td>Following the rules</td><td class="b">Probabilistic, less reliable as context fills</td><td class="a">Checkable rules must pass before the agent stops, and again in CI</td></tr>
           <tr><td>Test quality</td><td class="b">Tests must pass; nothing checks they can fail</td><td class="a">New tests must fail on the old code</td></tr>
+          <tr><td>Weakening a test or rule</td><td class="b">Up to the reviewer to notice</td><td class="a">Fails until a named approver allows it</td></tr>
+          <tr><td>Review</td><td class="b">A person, on every PR</td><td class="a">A separate agent on code changes, plus a person when the risk is high</td></tr>
+          <tr><td>Small changes</td><td class="b">Same process as big ones</td><td class="a">Fewer steps, chosen by a script</td></tr>
           <tr><td>Known problems</td><td class="b">Drift up</td><td class="a">Can only go down</td></tr>
           <tr><td>Writing the instructions</td><td class="b">Short file written from memory</td><td class="a">Generated from the code and history, one fixed rule format</td></tr>
           <tr><td>Keeping them current</td><td class="b">Grow and go stale</td><td class="a">Word-capped, every reference verified</td></tr>
