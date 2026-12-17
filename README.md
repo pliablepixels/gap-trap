@@ -26,7 +26,7 @@ fails the commit or the CI run when the rule is broken. The agent cannot
 skip a gate once the CI jobs are required checks in branch protection;
 setup's report lists the jobs to require.
 
-It sets up four things:
+It sets up six things:
 
 | | What it is |
 |---|---|
@@ -57,15 +57,19 @@ gets shell versions that need only git, grep, awk, and your test command.
 With the [skills](https://github.com/vercel-labs/skills) CLI:
 
 ```
-npx skills add pliablepixels/gap-trap
+npx skills add "pliablepixels/gap-trap#stable"
 ```
+
+`stable` is the latest [release](https://github.com/pliablepixels/gap-trap/releases);
+[CHANGELOG.md](CHANGELOG.md) lists them all. Without `#stable` you get
+`main`, which holds work that is not released yet.
 
 Or by hand. Keep one copy in `~/.agents/skills`, which Codex reads, and
 link it for Claude Code, which reads `~/.claude/skills`. The skills CLI
 lays it out the same way:
 
 ```
-git clone https://github.com/pliablepixels/gap-trap.git
+git clone -b stable https://github.com/pliablepixels/gap-trap.git
 mkdir -p ~/.agents/skills ~/.claude/skills
 cp -r gap-trap/gap-trap ~/.agents/skills/
 ln -s ../../.agents/skills/gap-trap ~/.claude/skills/gap-trap
@@ -78,7 +82,7 @@ session.
 
 ## Update
 
-Every push to `main` is a new version. From inside a session:
+From inside a session:
 
 ```
 /gap-trap update
@@ -87,7 +91,8 @@ Every push to `main` is a new version. From inside a session:
 It updates three things and asks no questions:
 
 1. The installed skill. It lists the commits your copy lacks and
-   installs the current version, which applies from your next session.
+   installs the latest release, which applies from your next session.
+   A copy newer than that release, taken from `main`, stays as it is.
    A copy with your own changes is saved to `~/.gap-trap-backup` first.
 2. slop-mop, when it is installed. Your `personal.md` stays as it is.
 3. The repository you run it in, when that has the framework. It opens a
@@ -97,13 +102,18 @@ It updates three things and asks no questions:
    beyond its settings is merged instead. You decide whether to merge the PR.
 
 `sh ~/.claude/skills/gap-trap/update.sh` does only the first from a
-shell, and `--check` says whether an update waits.
+shell, and `--check` says whether an update waits. Set
+`GT_UPDATE_REF=main` for unreleased work, or `GT_UPDATE_REF=<tag>` to go
+to a given release.
 
 With the skills CLI:
 
 ```
 npx skills update gap-trap
 ```
+
+This follows the branch you installed from. If you installed without
+`#stable`, it installs `main`; run the install command above once to switch.
 
 For a hand install, pull the clone and replace the copy, so files
 removed upstream do not linger:
@@ -151,7 +161,7 @@ diff and prints each step as run or skipped:
 
 | Change | What runs |
 |---|---|
-| docs only | the edit, the instruction gate, a PR |
+| docs only | the edit, the stop gate, a PR. The stop gate runs only the instruction gate when `GT_DOCS_GATES_CMD` is set in `scripts/gap-trap.conf`, as setup does, and the full gates when it is not |
 | small (up to 5 code files and 150 lines, both adjustable) | the test and the code in one commit, the stop gate, one reviewer, a PR. No issue and no plan. CI runs the other gates when your branch protection requires them |
 | anything else | an issue, a plan, every gate before the PR, two reviewers |
 
@@ -202,8 +212,9 @@ whether GitHub has a newer gap-trap or slop-mop. A
 copy you edited is reported as changed, not as out of date. It changes
 nothing.
 
-Later, when `status` says `refine: due` (five or more fixes in one part
-of the code since the last one), or after an incident:
+Later, when `status` says `refine: due`, or after an incident. It is due
+when, since the last refine, one part of the code had five fixes, the repo
+had 20 in all, or the run ledger has five runs with a red gate:
 
 ```
 /gap-trap refine
@@ -230,24 +241,36 @@ gates, and follows one feature from spec to merge.
 
 The origin repo's full gate set (4,400 unit tests, a build, three lints)
 runs in about a minute locally. The instruction gate adds about a second.
-Proven red runs only in CI.
+Proven red runs in CI. A `full` build also runs it locally before the PR,
+and so does a `small` one when CI does not require the gate jobs.
 
 ## Release
 
-For the maintainer. `scripts/release.sh` bumps the version tag, writes
-the notes from the commits since the last tag, and publishes the release
-with `gh`:
+For the maintainer. `main` holds work in progress, and a release is what
+users get. From a clean, pushed `main`:
 
 ```
-scripts/release.sh              # patch bump
-scripts/release.sh minor        # feature bump
-scripts/release.sh v1.0.0       # that exact version
-scripts/release.sh --dry-run    # print the version and notes, change nothing
+scripts/make_release.sh
 ```
 
-It stops if you are not on `main`, the tree has uncommitted changes, or
-`main` and `origin/main` differ. The skills CLI installs from `main`, so
-a tag marks a version rather than gating one.
+It suggests a version from the commits since the last release and asks you
+to pick one. Then it waits for green CI on that commit, shows the notes, and
+asks before it publishes. On yes it commits `CHANGELOG.md`, pushes the tag,
+publishes the GitHub release, and moves `stable` to the tag.
+
+| Bump | When |
+|---|---|
+| patch | fixes only |
+| minor | new or changed gates or modes |
+| major | a repo needs manual work after the update |
+
+```
+scripts/make_release.sh minor --yes   # no prompts
+scripts/make_release.sh --dry-run     # print the version and notes, change nothing
+```
+
+If it stops after the tag was made, run it again and it finishes that
+release.
 
 ## Layout
 
