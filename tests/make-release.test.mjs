@@ -11,7 +11,7 @@ const GH = `#!/bin/sh
 echo "$*" >> "$GH_LOG"
 case "$1 $2" in
   "run list") echo 7 ;;
-  "run view") echo "\${CI:-success}" ;;
+  "run view") echo "\${GH_CI:-success}" ;;
   "release view") [ -f "$GH_LOG.$3" ] ;;
   "release create") [ -z "\${GH_FAILS:-}" ] || exit 1; touch "$GH_LOG.$3" ;;
 esac
@@ -68,7 +68,7 @@ describe('make_release.sh', () => {
 
   it('refuses red CI, unpushed commits, and a version older than the last', () => {
     const { dir, remote, release } = rig();
-    const red = release(['--yes'], { CI: 'failure' });
+    const red = release(['--yes'], { GH_CI: 'failure' });
     assert.equal(red.status, 1);
     assert.match(red.out, /CI on \w+ is 'failure'/);
     assert.match(release(['v0.0.9', '--yes']).out, /older than v0\.1\.0/);
