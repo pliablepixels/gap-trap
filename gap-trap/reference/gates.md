@@ -109,7 +109,9 @@ Skip and say why when no source changed, when the only source changes
 are the gate scripts (proven red by scratch violation), when the title
 type is `docs|chore|ci|refactor|build|style|test` and no unit test
 changed, or when the only changed tests are end-to-end and need a live
-server. The last two are bypasses rather than proofs — a title is
+server. A push has no title, so there every commit that touches source
+needs a skip type in its own subject; otherwise the gate fails and lists
+the commits without one. The last two are bypasses rather than proofs — a title is
 unverified text — so they are announced as CI warnings. A test-support
 file is not a test and excuses nothing. Fail when source changed and no
 test did.

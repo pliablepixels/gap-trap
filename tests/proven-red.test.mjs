@@ -13,6 +13,13 @@ const { classify, skipReason, judge, readFileResults, proveRed } = await import(
 const UNIT = 'app/src/thing.test.ts';
 const OTHER = 'app/src/other.test.ts';
 
+// #7: pushes as [name, commits, exit code, output], shared by both ports.
+const PUSHES = (source) => [
+  ['an untested feat under a docs commit', [[{ [source]: '2\n' }, 'feat: change'], [{ 'README.md': 'x\n' }, 'docs: note']], 1, /no changed test[\s\S]*feat: change/],
+  ['a refactor under a feat that only touches docs', [[{ [source]: '2\n' }, 'refactor: tidy'], [{ 'README.md': 'x\n' }, 'feat: guide']], 0, /every commit that touches source/],
+  ['one untested feat', [[{ [source]: '2\n' }, 'feat: change']], 1, /feat: change/],
+];
+
 describe('classify', () => {
   it('splits unit tests, e2e, support and source', () => {
     const split = classify([
@@ -307,6 +314,26 @@ describe('proveRed over a real range', () => {
     assert.match(r.out, /proven-red: skipped/);
   });
 
+  // #7: with no title the head commit's subject spoke for the whole push.
+  for (const [name, commits, code, pattern] of PUSHES('app/src/thing.ts')) {
+    it(`#7: a push with ${name}`, () => {
+      const dir = makeRepo({ 'app/src/thing.ts': '1\n', 'README.md': '# fixture\n' });
+      for (const [files, subject] of commits) commit(dir, files, subject);
+      const lines = [];
+      const got = proveRed({
+        base: `HEAD~${commits.length}`,
+        head: 'HEAD',
+        repo: dir,
+        title: '',
+        log: (l) => lines.push(l),
+        runTests: () => assert.fail('there is no test to run'),
+      });
+      assert.equal(got, code, lines.join('\n'));
+      assert.match(lines.join('\n'), pattern);
+      assert.doesNotMatch(lines.join('\n'), /docs: note/);
+    });
+  }
+
   // N2
   it('N2: deleting a test is not a test to run; the change still needs one', () => {
     const dir = repoWithChange({
@@ -354,14 +381,14 @@ describe('proven-red.sh', () => {
   };
 
   /** A repo with the gate installed, its run_tests stubbed with canned output. */
-  function setup({ head, base = {}, outputs = {}, env = {} }) {
+  function setup({ head, message = 'change', base = {}, outputs = {}, env = {} }) {
     const dir = makeRepo({
       'src/thing.js': 'module.exports = () => 1;\n',
       'src/thing.test.js': 'test("old", () => {});\n',
       'README.md': '# fixture\n',
       ...base,
     });
-    commit(dir, head, 'change');
+    commit(dir, head, message);
     // Canned runner output lives outside the commit: anything committed here
     // would show up in the range as another changed file.
     const fakes = path.join(dir, '.fakes');
@@ -394,6 +421,13 @@ describe('proven-red.sh', () => {
       },
     };
   }
+
+  /** Commit only `files`: the adapted gate sits untracked in the repo. */
+  const commitOnly = (dir, files, message) => {
+    writeFiles(dir, files);
+    git(dir, 'add', ...Object.keys(files));
+    git(dir, 'commit', '-qm', message);
+  };
 
   const runGate = (fixture, args = ['HEAD~1', 'HEAD']) =>
     sh(fixture.script, args, { cwd: fixture.dir, env: fixture.env });
@@ -535,6 +569,25 @@ describe('proven-red.sh', () => {
     });
     assert.equal(status, 0);
     assert.match(out, /::warning title=Proven red skipped/);
+  });
+
+  // #7
+  for (const [name, commits, code, pattern] of PUSHES('src/thing.js')) {
+    it(`#7: a push with ${name}`, () => {
+      const [[first, subject], ...rest] = commits;
+      const fixture = setup({ head: first, message: subject });
+      for (const [files, message] of rest) commitOnly(fixture.dir, files, message);
+      const { status, out } = runGate(fixture, [`HEAD~${commits.length}`, 'HEAD', '--title', '']);
+      assert.equal(status, code, out);
+      assert.match(out, pattern);
+      assert.doesNotMatch(out, /docs: note/);
+    });
+  }
+
+  it('a PR title still speaks for the whole range', () => {
+    const fixture = setup({ head: { 'src/thing.js': '2\n' }, message: 'feat: thing' });
+    const { status } = runGate(fixture, ['HEAD~1', 'HEAD', '--title', 'chore: tidy']);
+    assert.equal(status, 0);
   });
 
   it('a gate-only change skips quietly, proven red by scratch violation', () => {

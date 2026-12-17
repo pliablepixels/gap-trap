@@ -61,7 +61,6 @@ RAN_RE=${GT_RAN_RE:-'--- FAIL|--- PASS|^ok[[:space:]]|^FAIL|^PASS|build failed|s
 base=$1; head=$2; shift 2
 title=''
 [ "${1:-}" = "--title" ] && title=${2:-}
-[ -n "$title" ] || title=$(git log -1 --format=%s "$head")
 
 fork=$(git merge-base "$base" "$head") || { echo "proven-red: no merge base for $base..$head"; exit 2; }
 files=$(git diff --name-only "$fork..$head")
@@ -84,6 +83,14 @@ warn_skip() {   # $1 = reason. A skip that is a bypass rather than a proof.
   exit 0
 }
 
+is_skip_type() {   # $1 = a title or subject. Sets $type.
+  type=$(printf '%s' "$1" | sed -nE 's/^([a-z]+)(\(.+\))?!?:.*/\1/p')
+  for t in $SKIP_TYPES; do
+    [ "$type" = "$t" ] && return 0
+  done
+  return 1
+}
+
 if [ -z "$source_files" ]; then echo "proven-red: skipped, no source file changed."; exit 0; fi
 if [ -z "$unit" ]; then
   # Only gate files changed: those are proven red by scratch violation.
@@ -91,13 +98,28 @@ if [ -z "$unit" ]; then
     echo "proven-red: skipped, only gate files changed; a gate is proven red by scratch violation."
     exit 0
   fi
-  # The title is unverified text, so this skip is announced as a bypass.
-  type=$(printf '%s' "$title" | sed -nE 's/^([a-z]+)(\(.+\))?!?:.*/\1/p')
-  for t in $SKIP_TYPES; do
-    [ "$type" = "$t" ] && warn_skip "title type \"$type\" carries no behavior change"
-  done
+  # Titles and subjects are unverified text, so this skip is announced as a
+  # bypass. A PR title speaks for the whole range. A push has no title, so
+  # each commit that touches source needs a skip type of its own: one later
+  # `docs:` commit used to excuse every commit under it (issue #7).
+  unexcused=''
+  if [ -n "$title" ]; then
+    is_skip_type "$title" && warn_skip "title type \"$type\" carries no behavior change"
+  else
+    # ponytail: merge commits are not read, so source changed only while
+    # resolving a conflict is missed. Compare against a re-done merge if needed.
+    for c in $(git rev-list --no-merges "$fork..$head"); do
+      touched=$(git diff-tree --root --no-commit-id --name-only -r "$c" | grep -vE -- "$UNIT_TEST_RE" | grep -vE -- "$E2E_TEST_RE" | grep -vE -- "$TEST_SUPPORT_RE" | grep -vE -- "$NON_CODE_RE" | grep -vE -- "$GATE_FILE_RE" || true)
+      [ -n "$touched" ] || continue
+      is_skip_type "$(git log -1 --format=%s "$c")" || unexcused="$unexcused  $(git log -1 --format='%h %s' "$c")
+"
+    done
+    [ -n "$unexcused" ] || warn_skip "every commit that touches source has a type that carries no behavior change"
+  fi
   [ -n "$e2e" ] && warn_skip "the only changed tests are end-to-end, which need a live server"
-  echo "proven-red: a behavior change arrived with no changed test (P2)."; exit 1
+  echo "proven-red: a behavior change arrived with no changed test (P2)."
+  printf '%s' "$unexcused"
+  exit 1
 fi
 
 worktree=$(mktemp -d "${TMPDIR:-/tmp}/proven-red-XXXXXX") || { echo "proven-red: cannot make a worktree dir"; exit 2; }
