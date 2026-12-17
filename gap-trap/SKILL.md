@@ -156,7 +156,14 @@ Do not dispatch stronger subagents from a weaker orchestrator, start
 7. **Report** what was written, the instruction word count against the
    budget, which contracts say `Gate: review` and why, whether this run
    installed slop-mop and so it applies from the next session (or the
-   commands to install it, when the user said no), any
+   commands to install it, when the user said no), the CI jobs to make
+   required in branch protection (every pull request job this run wrote,
+   by its job name: `gates`, `proven-red`, `pr-acceptance`,
+   `dependencies`, `docs`, `tamper`, and `review` with the agent loop),
+   which of them discovery found already required, and code-owner review
+   for `tamper`; say that the user sets these after the workflow's first
+   run on GitHub, and that until then a red job does not block a merge
+   and a `build` run's auto-merge has no check to wait for, any
    always-loaded file outside the repo whose prose style conflicts with
    the repo's (`~/.codex/AGENTS.md`, `~/.claude/CLAUDE.md`, a terse or
    compressed house style): name the file, and say that the repo's rule
