@@ -27,7 +27,8 @@
  * violation); a range whose only changed tests are end-to-end steps, which
  * need a live server. Two skips are bypasses rather than proofs, and say so
  * as a CI warning: a skip-type title, which is unverified text, and the
- * end-to-end case. Fails when a behavior change arrives with no changed
+ * end-to-end case. With no title (a push), every commit that touches source
+ * needs a skip type of its own. Fails when a behavior change arrives with no changed
  * test. A changed unit test is always proved, whatever the title claims.
  *
  * A red run is not one proof but two. A test that fails an assertion on the
@@ -89,11 +90,15 @@ export function classify(files, deleted = new Set()) {
   return { unitTests, e2eTests, testSupport, source };
 }
 
+const commitType = (subject) => /^([a-z]+)(\(.+\))?!?:/.exec(subject ?? '')?.[1];
+
 /**
  * Why a range needs no red proof, or null when it does. `warn` marks a skip
- * that is a bypass rather than a proof, so CI can say so out loud.
+ * that is a bypass rather than a proof, so CI can say so out loud. With no
+ * title, `unexcused` lists the commits that touch source and have no
+ * skip type of their own; an empty list excuses the range.
  */
-export function skipReason(title, { unitTests, e2eTests, source }) {
+export function skipReason(title, { unitTests, e2eTests, source }, unexcused = null) {
   if (source.length === 0) return { reason: 'no source file changed', warn: false };
   // The title is unverified input, so it cannot excuse a changed test from the
   // proof: a behavior change mislabelled `refactor:` used to skip the gate
@@ -104,9 +109,12 @@ export function skipReason(title, { unitTests, e2eTests, source }) {
   if (source.every((f) => GATE_FILE.test(f))) {
     return { reason: 'only gate files changed; a gate is proven red by scratch violation', warn: false };
   }
-  const type = /^([a-z]+)(\(.+\))?!?:/.exec(title ?? '')?.[1];
+  const type = commitType(title);
   if (type && SKIP_TYPES.includes(type)) {
     return { reason: `title type "${type}" carries no behavior change`, warn: true };
+  }
+  if (!title && unexcused?.length === 0) {
+    return { reason: 'every commit that touches source has a type that carries no behavior change', warn: true };
   }
   if (e2eTests.length > 0) {
     return { reason: 'the only changed tests are end-to-end steps, which need a live server', warn: true };
@@ -119,6 +127,24 @@ function git(args, cwd) {
 }
 
 const lines = (text) => text.split('\n').filter(Boolean);
+
+/**
+ * The commits in a range that touch source and whose own subject is not a
+ * skip type. A push has no PR title to speak for the range, and reading only
+ * the head subject let one later `docs:` commit excuse every commit under it
+ * (issue #7).
+ * ponytail: merge commits are not read, so source changed only while
+ * resolving a conflict is missed. Compare against a re-done merge if needed.
+ */
+function unexcusedCommits(range, repo) {
+  return lines(git(['rev-list', '--no-merges', range], repo))
+    .filter((c) => {
+      const files = lines(git(['diff-tree', '--root', '--no-commit-id', '--name-only', '-r', c], repo));
+      if (classify(files).source.every((f) => GATE_FILE.test(f))) return false;
+      return !SKIP_TYPES.includes(commitType(git(['log', '-1', '--format=%s', c], repo)));
+    })
+    .map((c) => git(['log', '-1', '--format=%h %s', c], repo));
+}
 
 /** A failure that says the symbol or module is missing, not that a value was wrong. */
 const MISSING_REFERENCE =
@@ -224,7 +250,8 @@ export function proveRed({ base, head, repo, title, runTests = runVitest, log = 
   const files = lines(git(['diff', '--name-only', range], repo));
   const deleted = new Set(lines(git(['diff', '--name-only', '--diff-filter=D', range], repo)));
   const split = classify(files, deleted);
-  const skip = skipReason(title, split);
+  const unexcused = title ? null : unexcusedCommits(range, repo);
+  const skip = skipReason(title, split, unexcused);
   if (skip) {
     const message = `proven-red: skipped, ${skip.reason}.`;
     log(skip.warn && process.env.GITHUB_ACTIONS ? `::warning title=Proven red skipped::${message}` : message);
@@ -232,6 +259,7 @@ export function proveRed({ base, head, repo, title, runTests = runVitest, log = 
   }
   if (split.unitTests.length === 0) {
     log('proven-red: a behavior change arrived with no changed test (P2).');
+    for (const commit of unexcused ?? []) log(`  ${commit}`);
     return 1;
   }
 
@@ -335,7 +363,7 @@ if (invokedDirectly()) {
     console.error('usage: proven-red.mjs <base> <head> [--title "<title>"]');
     process.exit(2);
   }
-  // An empty --title (a push event has no PR title) falls back to the head subject.
-  const title = (titleIndex > -1 && argv[titleIndex + 1]) || git(['log', '-1', '--format=%s', head], repo);
+  // Empty on a push event, which has no PR title: proveRed then reads each commit.
+  const title = titleIndex > -1 ? argv[titleIndex + 1] : '';
   process.exit(proveRed({ base, head, repo, title }));
 }
