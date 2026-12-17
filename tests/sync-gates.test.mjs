@@ -13,10 +13,13 @@ const gate = (config, body) => `#!/bin/sh\n# ---- config\nDIR=${config}\n# ---- 
 const T = 'gap-trap/templates/gates';
 const SETTINGS = readFileSync(path.join(skill, 'templates/claude-settings.json'), 'utf8');
 
+const real = (f) => readFileSync(path.join(skill, 'templates/gates', f), 'utf8');
+
 /** A remote with an old and a new scope.sh, the skill installed from it, and a repo. */
-function rig(files = {}) {
+function rig(files = {}, templates = {}) {
   const remote = makeRepo({ [`${T}/scope.sh`]: gate('src', 'old'), 'gap-trap/templates/claude-settings.json': SETTINGS });
   commit(remote, { [`${T}/scope.sh`]: gate('src', 'new'), [`${T}/docs-gate.sh`]: 'echo docs\n', [`${T}/instruction-gate.sh`]: 'echo x\n' }, 'feat: new');
+  if (Object.keys(templates).length) commit(remote, Object.fromEntries(Object.entries(templates).map(([f, c]) => [`${T}/${f}`, c])), 'feat: templates');
   const installed = path.join(tempDir(), 'gap-trap');
   mkdirSync(installed);
   cpSync(path.join(remote, 'gap-trap'), installed, { recursive: true });
@@ -51,6 +54,43 @@ describe('sync-gates.sh', () => {
     assert.equal(status, 0, out);
     assert.match(out, /merged scripts\/scope\.sh/);
     assert.equal(read('scripts/scope.sh'), gate('app', 'new'));
+  });
+
+  // The gates as published before they read gap-trap.conf.
+  const before = (f) => real(f).replace(/# This repo's settings[^]*?\. "\$conf"\n/, '').replace(/^command -v .*\n/m, '');
+  const adopt = (files) => {
+    const names = ['scope.sh', 'flake-check.sh', 'acceptance-trace.sh'];
+    const { remote, repo, sync, read } = rig(files, Object.fromEntries(names.map((f) => [f, before(f)])));
+    commit(remote, { ...Object.fromEntries(names.map((f) => [`${T}/${f}`, real(f)])), [`${T}/gap-trap.conf`]: real('gap-trap.conf') }, 'feat: conf');
+    return { repo, sync, read };
+  };
+
+  it('moves settings to gap-trap.conf, replaces the copies, and keeps every value', () => {
+    const { repo, sync, read } = adopt({
+      'scripts/scope.sh': before('scope.sh').replace(':-5}', ':-15}').replace(/^SMALL_FILES/m, '# 8 locale files per string\nSMALL_FILES'),
+      'scripts/flake-check.sh': before('flake-check.sh').replace(/GT_UNIT_TEST_RE:-'[^']*'/, () => "GT_UNIT_TEST_RE:-'^app/.*[.]test[.]ts$'").replace(/^ {2}npx vitest run --sequence.shuffle "\$1"/m, () => '  cd app || return\n  npx jest "$1"'),
+      'scripts/acceptance-trace.sh': before('acceptance-trace.sh').replace(/GT_UNIT_TEST_RE:-'[^']*'/, () => "GT_UNIT_TEST_RE:-'^all/.*$'"),
+    });
+    const { status, out } = sync();
+    assert.equal(status, 0, out);
+    for (const f of ['scope.sh', 'flake-check.sh', 'acceptance-trace.sh']) assert.equal(read(`scripts/${f}`), real(f), f);
+    const conf = read('scripts/gap-trap.conf');
+    assert.match(conf, /^# 8 locale files per string\nGT_SMALL_FILES=15$/m);
+    assert.match(conf, /^flake_check_run_tests\(\) \{.*\n {2}cd app \|\| return\n {2}npx jest "\$1"\n[^]*?^\}$/m);
+    // Two gates with different values for one setting keep their own.
+    const asGate = (f) => { writeFiles(repo, { [`x/${f}`]: '. ./scripts/gap-trap.conf; echo "${GT_UNIT_TEST_RE:-default}"\n' }); return sh(`x/${f}`, [], { cwd: repo }).out.trim(); };
+    assert.equal(asGate('flake-check.sh'), '^app/.*[.]test[.]ts$');
+    assert.equal(asGate('acceptance-trace.sh'), '^all/.*$');
+    assert.equal(asGate('scope.sh'), 'default');
+  });
+
+  it('merges a copy with an edit outside its settings, and moves nothing from it', () => {
+    const { sync, read } = adopt({ 'scripts/scope.sh': `${before('scope.sh').replace(':-5}', ':-15}').replace(/\nexit 0\n$/, '\necho mine\nexit 0\n')}` });
+    const { status, out } = sync();
+    assert.equal(status, 0, out);
+    assert.match(out, /merged scripts\/scope\.sh/);
+    assert.match(read('scripts/scope.sh'), /GT_SMALL_FILES:-15\}[^]*echo mine/);
+    assert.equal(read('scripts/gap-trap.conf'), real('gap-trap.conf'));
   });
 
   it('leaves conflict markers and exits 1 when both sides changed a line', () => {
