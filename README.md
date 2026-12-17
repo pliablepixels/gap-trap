@@ -23,7 +23,8 @@ reads them is the agent that breaks them.
 Run it once in a repository. It reads the code, writes the rules that
 fit that codebase, and adds a gate for each rule. A gate is a check that
 fails the commit or the CI run when the rule is broken. The agent cannot
-skip a gate.
+skip a gate once the CI jobs are required checks in branch protection;
+setup's report lists the jobs to require.
 
 It sets up four things:
 
