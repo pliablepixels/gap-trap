@@ -122,7 +122,10 @@ Do not dispatch stronger subagents from a weaker orchestrator, start
    through `templates/claude-settings.json` into `.claude/settings.json`
    (merged into an existing file, never replacing it), the ratchet (always, seeded with the counters the repo
    supports: files over the C2 length, lint problems per rule when a
-   linter runs, each contract Never clause that has violations today),
+   linter runs, each contract Never clause that has violations today,
+   and, whenever the repo has tests, test files that mock its own modules
+   and assertions that only prove existence, even at a count of 0, because
+   C6 and the testing playbook name those two),
    and the mutation smoke when discovery named a risky module (auth, a
    parser, the API client); otherwise refine adds it after the first
    fix chain. When discovery found a way to run the app, write
