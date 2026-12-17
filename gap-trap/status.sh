@@ -3,8 +3,8 @@
 # nothing and prints:
 #
 #   auto: on | off          whether plain requests run as build or review here
-#   this repo: ...          gate scripts the skill has and this repo lacks;
-#                           no line when there are none
+#   this repo: ...          gate scripts this repo lacks or has an old copy
+#                           of; no line when there are none
 #   gap-trap: ...           whether GitHub has a newer gap-trap
 #   slop-mop: ...           whether GitHub has a newer slop-mop
 #
@@ -42,22 +42,8 @@ else
 fi
 
 # ---- this repo -------------------------------------------------------------
-# Setup rewrites the three skipped gates under names and places the repo
-# picks, so a missing file name says nothing about them. A tracked file
-# in any scripts/ folder whose name ends in the gate's name counts as that
-# gate: app/scripts/quality-ratchet.mjs is a ratchet.
-if [ -n "${top:-}" ] && [ -f "$top/AGENTS.project.md" ]; then
-  tracked=$(git -C "$top" ls-files)
-  missing= count=0
-  for t in "$self"/templates/gates/*.sh; do
-    g=$(basename "$t" .sh)
-    case $g in '*' | instruction-gate | pr-body-check | mutation-smoke) continue ;; esac
-    [ -f "$top/scripts/$g.sh" ] && continue
-    printf '%s\n' "$tracked" | grep -qE "(^|/)scripts/([^/]*-)?$g\.[^/]*$" && continue
-    missing="$missing $g" count=$((count + 1))
-  done
-  [ "$count" -eq 0 ] || echo "this repo: $count gate script(s) not here:$missing; /gap-trap update offers to add them"
-fi
+gates=$(sh "$self/sync-gates.sh" --check 2>/dev/null | tr '\n' ';' | sed 's/;$//; s/;/; /g')
+[ -z "$gates" ] || echo "this repo: gate scripts $gates; run /gap-trap update"
 
 # ---- gap-trap --------------------------------------------------------------
 line=$(sh "$self/update.sh" --check 2>&1 | head -n 1 | sed 's/^update: //')

@@ -1,7 +1,7 @@
 // update.sh replaces an installed copy of the skill with the one on GitHub.
 // Here "GitHub" is a local repo reached through GT_UPDATE_REPO.
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -30,8 +30,8 @@ function published() {
   update(installed, remote);
   return { remote, installed };
 }
-const update = (installed, remote, args = []) =>
-  sh(path.join(installed, 'update.sh'), args, { env: { ...process.env, GT_UPDATE_REPO: `file://${remote}`, GT_UPDATE_REF: 'main' } });
+const update = (installed, remote, args = [], extra = {}) =>
+  sh(path.join(installed, 'update.sh'), args, { env: { ...process.env, GT_UPDATE_REPO: `file://${remote}`, GT_UPDATE_REF: 'main', GT_BACKUP_DIR: path.join(path.dirname(installed), 'saved'), ...extra } });
 
 describe('update.sh', () => {
   it('replaces the installed copy, drops files removed upstream, and names the commit', () => {
@@ -115,5 +115,38 @@ describe('update.sh', () => {
     writeFiles(installed, { 'SKILL.md': `${SKILL}my edit\n` });
     const { out } = update(installed, remote, ['--check']);
     assert.match(out, /^update: update available: 1 newer commit\(s\).*changes that are not on GitHub: SKILL\.md$/m);
+  });
+
+  it('saves a copy with local changes before it replaces it, and only then', () => {
+    const { remote, installed } = published();
+    const saved = path.join(path.dirname(installed), 'saved');
+    rmSync(saved, { recursive: true, force: true });
+    commit(remote, { 'gap-trap/new.md': 'x\n' }, 'feat: next version');
+    update(installed, remote);
+    assert.ok(!existsSync(saved));
+    writeFiles(installed, { 'SKILL.md': `${SKILL}my edit\n` });
+    const { status, out } = update(installed, remote);
+    assert.equal(status, 0, out);
+    assert.equal(readFileSync(path.join(saved, readdirSync(saved)[0], 'SKILL.md'), 'utf8'), `${SKILL}my edit\n`);
+    assert.doesNotMatch(readFileSync(path.join(installed, 'SKILL.md'), 'utf8'), /my edit/);
+  });
+
+  it('uses the skills CLI for a copy it installed, and replaces the copy itself when that fails', () => {
+    const { remote, installed } = published();
+    commit(remote, { 'gap-trap/new.md': 'x\n' }, 'feat: next version');
+    const home = tempDir();
+    const target = path.join(home, '.agents/skills/gap-trap');
+    mkdirSync(path.dirname(target), { recursive: true });
+    cpSync(installed, target, { recursive: true });
+    writeFiles(home, { '.agents/.skill-lock.json': '{"skills":{"gap-trap":{}}}', 'bin/npx': '#!/bin/sh\necho "$@" > "$HOME/npx-args"\n[ -n "$NPX_FAILS" ] || cp "$REMOTE/gap-trap/new.md" "$HOME/.agents/skills/gap-trap/new.md"\n' });
+    chmodSync(path.join(home, 'bin/npx'), 0o755);
+    const env = { HOME: home, REMOTE: remote, PATH: `${home}/bin:${process.env.PATH}` };
+    const failed = update(target, remote, [], { ...env, NPX_FAILS: '1' });
+    assert.match(failed.out, /replacing the copy directly/);
+    assert.ok(existsSync(path.join(target, 'new.md')));
+    rmSync(path.join(target, 'new.md'));
+    const { out } = update(target, remote, [], env);
+    assert.match(out, /with the skills CLI/);
+    assert.match(readFileSync(path.join(home, 'npx-args'), 'utf8'), /skills update gap-trap -g/);
   });
 });

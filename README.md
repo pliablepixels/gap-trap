@@ -84,15 +84,18 @@ Every push to `main` is a new version. From inside a session:
 /gap-trap update
 ```
 
-It lists the commits on GitHub that your installed copy lacks, replaces
-the copy, and tells you the commit it installed. If the copy has changes
-that are not on GitHub, it asks first. The new version
-applies from your next session. `sh ~/.claude/skills/gap-trap/update.sh`
-does the same from a shell, without asking, and `--check` only says
-whether an update waits.
-When slop-mop is installed, `/gap-trap update` then asks whether to run
-slop-mop's own `update.sh`, which downloads its current files from
-GitHub. Your `personal.md` stays as it is.
+It updates three things and asks no questions:
+
+1. The installed skill. It lists the commits your copy lacks and
+   installs the current version, which applies from your next session.
+   A copy with your own changes is saved to `~/.gap-trap-backup` first.
+2. slop-mop, when it is installed. Your `personal.md` stays as it is.
+3. The repository you run it in, when that has the framework. It opens a
+   PR that adds the gate scripts you lack and merges template changes
+   into the ones you have. You decide whether to merge it.
+
+`sh ~/.claude/skills/gap-trap/update.sh` does only the first from a
+shell, and `--check` says whether an update waits.
 
 With the skills CLI:
 
@@ -109,10 +112,8 @@ rm -rf ~/.agents/skills/gap-trap
 cp -r gap-trap/gap-trap ~/.agents/skills/
 ```
 
-A repository you already set up keeps the files setup wrote. Updating
-the skill changes what the next `setup` or `refine` run does. When an
-update brings a gate script the repository lacks, or changes one it has,
-`/gap-trap update` lists it and offers a PR in that repository.
+`npx skills` and a hand install update only the skill. The repository's
+gates change when you run `/gap-trap update` in it.
 
 ## Run
 
@@ -188,7 +189,7 @@ To see where things stand:
 ```
 
 It prints whether `on` is set in this clone, which gate scripts this
-repository lacks, and whether GitHub has a newer gap-trap or slop-mop. A
+repository lacks or has an old copy of, and whether GitHub has a newer gap-trap or slop-mop. A
 copy you edited is reported as changed, not as out of date. It changes
 nothing.
 
@@ -243,6 +244,7 @@ a tag marks a version rather than gating one.
 gap-trap/
   SKILL.md          the skill: model gate, setup, build, review, refine, update, on/off
   update.sh         replaces an installed copy with the one on GitHub
+  sync-gates.sh     adds and merges gate scripts in the repository you run it in
   status.sh         auto mode on or off, and whether gap-trap or slop-mop has an update
   reference/        the framework, discovery, gates, build, review, refine
   templates/        AGENTS.md, AGENTS.project.md, playbooks, gate scripts

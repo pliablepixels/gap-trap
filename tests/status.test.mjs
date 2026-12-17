@@ -17,6 +17,7 @@ function rig({ gapTrap = 'same', slop = SLOP, slopUpstream = SLOP, autoScript = 
   const scripts = {
     'gap-trap/status.sh': readFileSync(path.join(skill, 'status.sh'), 'utf8'),
     'gap-trap/update.sh': readFileSync(path.join(skill, 'update.sh'), 'utf8'),
+    'gap-trap/sync-gates.sh': readFileSync(path.join(skill, 'sync-gates.sh'), 'utf8'),
   };
   for (const t of templates) scripts[`gap-trap/templates/gates/${t}`] = 'gate\n';
   const remote = makeRepo({ 'gap-trap/SKILL.md': `${SKILL}old\n`, ...scripts });
@@ -25,7 +26,7 @@ function rig({ gapTrap = 'same', slop = SLOP, slopUpstream = SLOP, autoScript = 
   const installed = path.join(home, 'skills', 'gap-trap');
   mkdirSync(installed, { recursive: true });
   writeFiles(installed, { 'SKILL.md': `${SKILL}${gapTrap === 'same' ? 'new' : gapTrap}\n` });
-  for (const f of ['status.sh', 'update.sh']) cpSync(path.join(skill, f), path.join(installed, f));
+  for (const f of ['status.sh', 'update.sh', 'sync-gates.sh']) cpSync(path.join(skill, f), path.join(installed, f));
   for (const t of templates) writeFiles(installed, { [`templates/gates/${t}`]: 'gate\n' });
   const upstream = path.join(home, 'slop-upstream');
   writeFiles(upstream, slopUpstream);
@@ -85,8 +86,8 @@ describe('status.sh', () => {
 
   it('lists the gate scripts this repo lacks, and not the ones it has', () => {
     const { run } = rig({ templates: ['auto.sh', 'scope.sh', 'docs-gate.sh', 'ratchet.sh', 'instruction-gate.sh'] });
-    assert.match(run().out, /^this repo: 2 gate script\(s\) not here: docs-gate scope; \/gap-trap update offers to add them$/m);
-    assert.doesNotMatch(rig({ templates: ['auto.sh'] }).run().out, /^this repo:/m);
+    assert.match(run().out, /^this repo: gate scripts 2 missing: docs-gate\.sh scope\.sh; 1 not up to date: auto\.sh; run \/gap-trap update$/m);
+    assert.doesNotMatch(rig().run().out, /^this repo:/m);
   });
 
   it('says slop-mop is not installed, and does not fail', () => {

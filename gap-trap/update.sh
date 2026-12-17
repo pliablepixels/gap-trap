@@ -12,10 +12,11 @@
 # touched gap-trap/; an edited copy counts as the commit it is closest to.
 #
 # It refuses to run inside a git checkout (use `git pull` there) and in a
-# directory whose SKILL.md is not gap-trap's. Edits made to the installed copy
-# are lost; --check shows them first. A copy installed with the skills CLI is
-# better updated with `npx skills update gap-trap`, which keeps that tool's
-# own record of the version.
+# directory whose SKILL.md is not gap-trap's. When the installed copy has
+# changes that are not on GitHub, the whole copy is saved under
+# ~/.gap-trap-backup first. A copy the skills CLI installed is updated with
+# `npx skills update`, which keeps that tool's own record of the version; if
+# that does not bring it to the current version, this script replaces it.
 #
 # A harness loads its skills when a session starts, so the new version applies
 # from the next session. A repository set up earlier keeps the files setup
@@ -85,6 +86,23 @@ main() {
   if [ "${1:-}" = --check ]; then
     echo "update: --check: nothing changed."
     exit 0
+  fi
+
+  if [ -n "$edits" ]; then
+    saved="${GT_BACKUP_DIR:-$HOME/.gap-trap-backup}/$(date +%Y%m%d-%H%M%S)-$$"
+    mkdir -p "$saved" && cp -R "$self/." "$saved/" || { echo "update: cannot save the edited copy to $saved; nothing was changed."; exit 2; }
+    echo "update: saved the copy with your changes to $saved"
+  fi
+
+  if [ "$self" = "$(cd "$HOME/.agents/skills/gap-trap" 2>/dev/null && pwd -P)" ] \
+    && grep -q '"gap-trap"' "$HOME/.agents/.skill-lock.json" 2>/dev/null && command -v npx >/dev/null 2>&1; then
+    npx -y skills update gap-trap -g -y >"$work/npx" 2>&1 </dev/null
+    if diff -rq "$self" "$new" >/dev/null 2>&1; then
+      echo "update: installed $at in $self with the skills CLI."
+      echo "update: it applies from the next session; this one still runs the old copy."
+      exit 0
+    fi
+    echo "update: the skills CLI did not install $at; replacing the copy directly."
   fi
 
   # Copy beside the target first, then swap, so a failed copy leaves the

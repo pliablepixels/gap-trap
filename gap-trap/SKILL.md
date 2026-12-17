@@ -42,7 +42,8 @@ and end the turn:
 
 Do not dispatch stronger subagents from a weaker orchestrator, start
 "the easy parts", or offer a lighter version. `update`, `on`, `off`, and
-`status` are exempt: each runs one script and makes no judgment.
+`status` are exempt, except `update` step 3, which adapts gates: on a
+smaller model do steps 1, 2, and 4 and say the repo still needs step 3.
 
 ## setup
 
@@ -143,7 +144,10 @@ Do not dispatch stronger subagents from a weaker orchestrator, start
    (instruction gate, ratchet, type check) for the stop gate. The stack table there picks the reference: native ports
    for Node and Python, shell references that need only git, grep, and
    awk for every other language. Set the instruction gate's word budget
-   at the current count plus half, rounded up to the next 500.
+   at the current count plus half, rounded up to the next 500. Last, run
+   `sh <this skill's directory>/sync-gates.sh --record` and commit
+   `scripts/.gap-trap-gates` with the gates, so a later update merges
+   from the versions you copied.
 6. **Prove each gate red** with a scratch violation, remove the
    violation, run the repo's full test command, and commit one logical
    change per commit, in this order: the instruction files with the gate
@@ -238,47 +242,46 @@ adds gates.
 
 ## update
 
-`/gap-trap update` replaces this installed skill with the current one
-from GitHub, then offers to update slop-mop when it is installed. It
-changes no repository: gate scripts setup copied into a repo stay as they
-are until the user accepts the offer in step 5.
+`/gap-trap update` brings everything up to date: this skill, slop-mop when
+it is installed, and the gates of the current repo. Typing it is the
+approval for all three. Ask no questions. The user's one decision is
+whether to merge the PR that step 3 opens.
 
-1. Run `sh <this skill's directory>/update.sh --check` and show the user
-   its first line and the newer commits it lists. Keep the list of paths
-   for step 5. If it says the copy is current, go to step 3. If it names
-   changes that are not on GitHub, the update replaces those files: show
-   them and ask before step 2.
-2. A copy the user installed with the skills CLI updates with
-   `npx skills update gap-trap` instead, which keeps that tool's record
-   of the version. Any other copy: run `sh <this skill's
-   directory>/update.sh`. The script refuses a git checkout; there the
+1. Run `sh <this skill's directory>/update.sh` and show its lines. It
+   updates the copy the way it was installed and saves a copy with local
+   changes before it replaces it. It refuses a git checkout; there the
    user runs `git pull`.
-3. Offer to update slop-mop. Its one copy belongs in
-   `~/.agents/skills/slop-mop`, with `~/.claude/skills/slop-mop` a
-   symlink to it. When `~/.claude/skills/slop-mop` is a directory of
-   its own, say so and offer to move it to `~/.agents/skills/slop-mop`
-   and leave the symlink behind; when both are directories, show which
-   is newer and let the user pick the one to keep. Delete nothing
-   unasked. If the copy is there and has `update.sh`, ask before you run
-   it: say that the script downloads the current slop-mop files from
-   `https://github.com/pliablepixels/slop-mop` and keeps the user's
-   `personal.md`. On yes, run `sh <that directory>/update.sh` and show
-   its last lines. On no, skip it. If slop-mop is not installed, or its
-   copy has no `update.sh`, install nothing; say so in one line. A
-   failure here does not undo step 2; report it.
-4. Report the commit the script installed, and that it applies from the
-   next session: a harness loads its skills when a session starts.
-5. When the current repo has the framework, say that the skill is updated
-   and this repo is not, then list two things. First, each script under
-   the new `templates/gates/` with no counterpart in the repo (a gate
-   added since setup ran, such as `scope.sh` or `docs-gate.sh`, which
-   `build` and `review` need). Second, each gate template among step 1's
-   paths that the repo has its own copy of, with what changed in it: the
-   repo's copy still has the old behavior. Offer one PR in this repo, by
-   name, that adds the first and carries the second over, the way setup step 5
-   and 6 do: adapted, proven red, one commit each. The tamper gate
-   protects those paths, so the change lands through a PR a code owner
-   approves. Add nothing unasked.
+2. Run `sh <this skill's directory>/status.sh`. If its `slop-mop:` line
+   says an update is available, run `sh <that directory>/update.sh`,
+   which keeps `personal.md`. When a line names local changes to
+   slop-mop, copy those files to `~/.gap-trap-backup/` first and say
+   where they are. Not installed: leave it so. Two separate copies: update
+   the one in `~/.agents/skills` and report the other; delete nothing.
+   A failure here does not stop step 3.
+3. When `status.sh` prints no `this repo:` line, the repo is current; go
+   to step 4. If an open PR from a `gap-trap/update-` branch exists, name
+   it and go to step 4. Otherwise:
+   a. `git fetch`, then make a worktree in your scratch directory on a new
+      branch `gap-trap/update-<date>` off the remote's default branch. The
+      user's checkout does not move.
+   b. In it, run `sh <this skill's directory>/sync-gates.sh`. It copies
+      the missing gates, merges template changes into the repo's copies,
+      and adds the hooks. Resolve each conflict it names: take the
+      template's new behavior and keep what the repo added on purpose.
+   c. Fill the `ADAPT` lines of the added gates from the commands, paths,
+      and patterns the repo's own gates and CI already use. Add the CI
+      steps and `CODEOWNERS` lines for them, as setup step 5 does. A gate
+      that cannot work in this repo is left out of CI and the hooks, with
+      the reason in the PR.
+   d. Prove each added or merged gate red, run the repo's full gate
+      command, and commit one gate per commit, as setup step 6 does.
+   e. Push the branch and open the PR. Its body lists what was added,
+      what was merged, each value you chose, and any gate left out. Never
+      merge it.
+   Without a remote, stop after the commits and name the branch.
+4. Report in a few lines: the commit installed, that it applies from the
+   next session (a harness loads its skills when a session starts), what
+   happened to slop-mop, and the PR link or "this repo is current".
 
 ## on / off
 
@@ -291,7 +294,7 @@ committed.
 1. It needs the framework in place and `scripts/auto.sh`. Without
    `AGENTS.project.md`, offer `setup` and stop. Without the script, or
    without the `UserPromptSubmit` hook in `.claude/settings.json`, offer
-   to add both the way `update` step 5 adds a missing gate, and stop.
+   to run `update`, which adds both, and stop.
 2. Run `sh scripts/auto.sh on` or `sh scripts/auto.sh off` and show its
    line. Bare `/gap-trap auto` runs `sh scripts/auto.sh status`.
 3. In Claude Code the hook prints the instruction before each prompt
@@ -302,11 +305,11 @@ committed.
 ## status
 
 `/gap-trap status` runs `sh <this skill's directory>/status.sh` in the
-current repo and shows its lines as they are: `auto:` on or off in this
-clone, `this repo:` the gate scripts the skill has and this repo lacks
-(no line when there are none), and `gap-trap:` and `slop-mop:` whether
-GitHub has something newer. It changes nothing and it reads GitHub for
-the last two. `update available` means GitHub is newer. Changes "not on
-GitHub" are local edits or unpushed work, and `/gap-trap update` replaces
-them. `slop-mop:` lines that name two directories mean two separate
-copies; `update` step 3 offers to merge them.
+current repo and shows its lines as they are. `auto:` is on or off in
+this clone. `this repo:` names gate scripts that are missing or older
+than the skill's, and is absent when there are none. `gap-trap:` and
+`slop-mop:` say whether GitHub has something newer; only these two read
+the network. `update available` means GitHub is newer. Changes "not on
+GitHub" are local edits or unpushed work; `/gap-trap update` saves them
+before it replaces the copy. Two `slop-mop:` lines with different
+directories mean two separate copies. It changes nothing.
