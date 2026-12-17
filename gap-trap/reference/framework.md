@@ -57,8 +57,8 @@ A gate fails a commit, a push, or a CI run. Kinds, cheapest first:
 - **Mutation smoke**: flip one branch in each of a few risky modules
   and require the module's tests to fail. The one check that proves
   existing tests can fail.
-- **PR body check**: the body quotes the issue's acceptance lines; a
-  `feat` PR names its spec or says why it has none.
+- **PR body check**: the body has acceptance lines (a reviewer compares
+  them with the issue's); a `feat` PR names its spec or says why it has none.
 - **Acceptance trace**: each acceptance line's ID appears in a test the
   PR adds or changes.
 - **Tamper gate**: no edits to gates, baselines, or instruction files,

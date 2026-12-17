@@ -64,7 +64,7 @@ log --oneline` prints 7) and the gate resolves them.
    under a word budget. Set it at current count plus room; raising it
    needs a reason in the commit message. Summing only the files that
    happen to be present means deleting one comes in under budget.
-5. Every 8-hex commit hash cited in `domain-context.md` exists
+5. Every commit hash (7 to 40 hex characters) cited in `domain-context.md` exists
    (`git cat-file -e <hash>^{commit}`; CI needs full history).
 6. Knowledge files (`domain-context.md`, `glossary.md`,
    `out-of-scope.md`, `agent-workflows.md`) contain no email or IP
