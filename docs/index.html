@@ -237,32 +237,32 @@ pre.code b { color: var(--gate); font-weight: 500; }
   <div class="inner">
     <div class="eyebrow">Briefing · a harness for agent-written code</div>
     <div class="brandrow"><img class="logo" src="gap-trap.png" alt="gap-trap logo: a net catching code puzzle pieces"><h1>gap-trap</h1></div>
-    <p class="tagline">gap-trap enforces best practices in a way agents can better understand and consistently follow.</p>
+    <p class="tagline">gap-trap is a harness for coding agents. It writes the rules from your code, and its hooks send the agent back while a check is red.</p>
     <p class="tagline2">It is also self-improving. Agents will always make some mistakes, so every mistake that gets through becomes a new rule and check.</p>
     <a class="gh big" href="https://github.com/pliablepixels/gap-trap"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg><span>github.com/pliablepixels/gap-trap</span></a>
-    <p class="lead">Writes the rules for coding agents from the codebase and enforces them with scripts that run before the agent can stop and again in CI. In Claude Code it is a harness around the agent: a hook won't let the agent end its turn while a check is red, and a workflow script starts every agent and writes its brief. In Codex you get the rules, the pre-commit hook and CI. One command takes a request to a reviewed pull request. Every bug fix adds a rule and a check, so the rules improve over time. In spec-driven development it is the loop inside each task.</p>
+    <p class="lead">Writes the rules for coding agents from the codebase and enforces them with scripts that run before the agent can stop and again in CI. In Claude Code it is a harness around the agent: a hook won't let the agent end its turn while a check is red, and a workflow script starts every agent and writes its brief. In Codex you get the rules, the pre-commit hook and CI. One command takes a request to a reviewed pull request. Every bug fix adds a rule and a check, so the rules improve over time.</p>
   </div>
 </section>
 
 <!-- 2 -->
-<section class="slide" aria-label="Before: SDD with an instructions file" hidden>
+<section class="slide" aria-label="Before: an agent with an instructions file" hidden>
   <div class="inner">
-    <div class="eyebrow">Before · SDD with an instructions file</div>
+    <div class="eyebrow">Before · an agent with an instructions file</div>
     <h2>Thin instructions, followed some of the time</h2>
-    <p class="lead">Spec-driven development (SDD) defines each task well. Inside the task, two things go wrong. <b>The instructions are thin:</b> people write a short file from memory, so many of the codebase's real rules never make it in. <b>Agents drift from them:</b> following instructions is probabilistic, and it gets less reliable as the context fills up.</p>
+    <p class="lead">You ask an agent for a change, and it works from a hand-written instructions file. Two things go wrong. <b>The instructions are thin:</b> people write a short file from memory, so many of the codebase's real rules never make it in. <b>Agents drift from them:</b> following instructions is probabilistic, and it gets less reliable as the context fills up.</p>
     <div class="sys">
       <div class="diagram">
-        <svg id="Bsys" viewBox="0 0 820 510" role="img" aria-label="Before: a spec is split into tasks. Inside each task the agent works from a short instructions file; tests and lint catch broken code but do not consistently enforce project rules. The result merges and problems accumulate in the project history.">
+        <svg id="Bsys" viewBox="0 0 820 510" role="img" aria-label="Before: you ask for a change. The agent works from a short instructions file; tests and lint catch broken code but do not consistently enforce project rules. The result merges and problems accumulate in the project history.">
           <defs>
             <marker id="Bah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="mk" d="M0 0L10 5L0 10z"/></marker>
           </defs>
-          <text class="d-lane" x="20" y="16">OUTER LOOP · SPEC-DRIVEN DEVELOPMENT (SDD)</text>
+          <text class="d-lane" x="20" y="16">ONE CHANGE, REQUEST TO MERGE</text>
           <rect id="BO1" class="d-box" x="20" y="25" width="130" height="52" rx="9"/>
-          <text class="d-title" x="85" y="47" text-anchor="middle">Spec</text><text class="d-sub" x="85" y="65" text-anchor="middle">goal + acceptance</text>
+          <text class="d-title" x="85" y="47" text-anchor="middle">Request</text><text class="d-sub" x="85" y="65" text-anchor="middle">what you want</text>
           <rect id="BO2" class="d-box" x="185" y="25" width="120" height="52" rx="9"/>
-          <text class="d-title" x="245" y="47" text-anchor="middle">Tasks</text><text class="d-sub" x="245" y="65" text-anchor="middle">one at a time</text>
+          <text class="d-title" x="245" y="47" text-anchor="middle">Plan</text><text class="d-sub" x="245" y="65" text-anchor="middle">the agent's own</text>
           <rect id="BO3" class="d-box" x="340" y="25" width="150" height="52" rx="9"/>
-          <text class="d-title" x="415" y="47" text-anchor="middle">Build a task</text><text class="d-sub" x="415" y="65" text-anchor="middle">detail below</text>
+          <text class="d-title" x="415" y="47" text-anchor="middle">Build</text><text class="d-sub" x="415" y="65" text-anchor="middle">detail below</text>
           <rect id="BO4" class="d-box" x="525" y="25" width="130" height="52" rx="9"/>
           <text class="d-title" x="590" y="47" text-anchor="middle">Pull request</text><text class="d-sub" x="590" y="65" text-anchor="middle">human review</text>
           <rect id="BO5" class="d-box" x="690" y="25" width="110" height="52" rx="9"/>
@@ -273,7 +273,7 @@ pre.code b { color: var(--gate); font-weight: 500; }
           <path id="BpO4" class="d-edge" d="M655 51 H688" marker-end="url(#Bah)"/>
           <path class="d-zoom" d="M340 77 L300 120 M490 77 L530 120"/>
           <rect class="d-panel" x="20" y="120" width="780" height="380" rx="12"/>
-          <text class="d-lane" x="36" y="140">INSIDE ONE TASK</text>
+          <text class="d-lane" x="36" y="140">INSIDE THE BUILD</text>
           <path id="BpDown" class="d-edge" d="M415 77 C415 112 86 190 86 257" marker-end="url(#Bah)"/>
           <path id="BpUp" class="d-edge" d="M720 301 H785 V100 H590 V79" marker-end="url(#Bah)"/>
 
@@ -295,7 +295,7 @@ pre.code b { color: var(--gate); font-weight: 500; }
             <text class="d-sub" x="500" y="228" text-anchor="middle">not consistently enforced</text>
             <path id="Bdone" class="d-edge" d="M600 175 H648" marker-end="url(#Bah)"/>
             <rect id="Bfin" class="d-box" x="650" y="145" width="95" height="60" rx="9"/>
-            <text class="d-title" x="697" y="172" text-anchor="middle">Task done</text>
+            <text class="d-title" x="697" y="172" text-anchor="middle">Done</text>
             <text class="d-sub" x="697" y="190" text-anchor="middle">on to the PR</text>
 
             <path class="d-edge" d="M697 205 V350 H220"/>
@@ -320,9 +320,9 @@ pre.code b { color: var(--gate); font-weight: 500; }
           <button type="button" data-step="2">3</button><button type="button" data-step="3">4</button></span>
         </div>
         <ol class="steps">
-          <li><span class="num">STEP 1 OF 4</span><b>Spec and tasks.</b> The spec states the goal and the acceptance criteria, and gets broken into tasks.</li>
-          <li><span class="num">STEP 2 OF 4</span><b>The agent builds the task.</b> Its instructions cover the few rules someone wrote down. It runs the tests, linter and type checker, and CI runs them again. Those catch broken code. They enforce a project rule only if someone already wrote a lint rule or test for it, so a raw <code>fetch()</code> or a stray <code>console.log</code> usually passes.</li>
-          <li><span class="num">STEP 3 OF 4</span><b>PR review.</b> A person checks the result against the spec. Agents write code faster than people can read it, so reviews get lighter.</li>
+          <li><span class="num">STEP 1 OF 4</span><b>A request.</b> You ask for a change. The agent turns it into its own plan, and nothing records what "done" means.</li>
+          <li><span class="num">STEP 2 OF 4</span><b>The agent builds it.</b> Its instructions cover the few rules someone wrote down. It runs the tests, linter and type checker, and CI runs them again. Those catch broken code. They enforce a project rule only if someone already wrote a lint rule or test for it, so a raw <code>fetch()</code> or a stray <code>console.log</code> usually passes.</li>
+          <li><span class="num">STEP 3 OF 4</span><b>PR review.</b> A person checks the result against the request. Agents write code faster than people can read it, so reviews get lighter.</li>
           <li><span class="num">STEP 4 OF 4</span><b>Drift builds up.</b> Duplicate helpers, tests that pass on broken code, rules the agent ignored. A fix may get a note in the instructions file, but a note is text, not a check, so the next session can repeat the mistake.</li>
         </ol>
       </div>
@@ -331,27 +331,27 @@ pre.code b { color: var(--gate); font-weight: 500; }
 </section>
 
 <!-- 3 -->
-<section class="slide" aria-label="After: SDD with gap-trap" hidden>
+<section class="slide" aria-label="After: the agent inside the gap-trap harness" hidden>
   <div class="inner">
-    <div class="eyebrow">After · gap-trap as the inner loop of SDD</div>
+    <div class="eyebrow">After · the agent inside the gap-trap harness</div>
     <h2>The agent works inside a harness</h2>
-    <p class="lead">The spec and tasks stay the same. Inside each task gap-trap is the harness around the agent: <b>a rulebook written for agents</b>, <b>checks</b> that a stop hook runs before the agent can finish and CI runs again, <b>a review by an agent that didn't write the code</b>, and <b>self-improvement</b>, where every miss adds a new rule and check.</p>
+    <p class="lead">You still ask for a change and get a pull request. In between, gap-trap is the harness around the agent: <b>a rulebook written for agents</b>, <b>checks</b> that a stop hook runs before the agent can finish and CI runs again, <b>a review by an agent that didn't write the code</b>, and <b>self-improvement</b>, where every miss adds a new rule and check.</p>
     <div class="sys">
       <div class="diagram">
-        <svg id="Asys" viewBox="0 0 820 510" role="img" aria-label="After: the same spec and tasks. Inside each task the agent reads a rulebook, a stop hook runs the checks and sends red changes back, a fresh agent reviews the result, CI runs the checks again on the pull request, and both bugs found on main and a periodic sweep add rules and checks.">
+        <svg id="Asys" viewBox="0 0 820 510" role="img" aria-label="After: a request becomes acceptance lines. During the build the agent reads a rulebook, a stop hook runs the checks and sends red changes back, a fresh agent reviews the result, CI runs the checks again on the pull request, and both bugs found on main and a periodic sweep add rules and checks.">
           <defs>
             <marker id="Aah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="mk" d="M0 0L10 5L0 10z"/></marker>
             <marker id="AahG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="mk g" d="M0 0L10 5L0 10z"/></marker>
             <marker id="AahF" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="mk f" d="M0 0L10 5L0 10z"/></marker>
             <pattern id="Astripes" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="stripe" width="5" height="10"/></pattern>
           </defs>
-          <text class="d-lane" x="20" y="16">OUTER LOOP · SPEC-DRIVEN DEVELOPMENT (SDD)</text>
+          <text class="d-lane" x="20" y="16">ONE CHANGE, REQUEST TO MERGE</text>
           <rect id="AO1" class="d-box" x="20" y="25" width="130" height="52" rx="9"/>
-          <text class="d-title" x="85" y="47" text-anchor="middle">Spec</text><text class="d-sub" x="85" y="65" text-anchor="middle">goal + acceptance</text>
+          <text class="d-title" x="85" y="47" text-anchor="middle">Request</text><text class="d-sub" x="85" y="65" text-anchor="middle">what you want</text>
           <rect id="AO2" class="d-box" x="185" y="25" width="120" height="52" rx="9"/>
-          <text class="d-title" x="245" y="47" text-anchor="middle">Tasks</text><text class="d-sub" x="245" y="65" text-anchor="middle">one at a time</text>
+          <text class="d-title" x="245" y="47" text-anchor="middle">Acceptance</text><text class="d-sub" x="245" y="65" text-anchor="middle">lines with IDs</text>
           <rect id="AO3" class="d-box gateb" x="340" y="25" width="150" height="52" rx="9"/>
-          <text class="d-title" x="415" y="47" text-anchor="middle">Build a task</text><text class="d-sub" x="415" y="65" text-anchor="middle">gap-trap, below</text>
+          <text class="d-title" x="415" y="47" text-anchor="middle">Build</text><text class="d-sub" x="415" y="65" text-anchor="middle">the harness, below</text>
           <rect id="AO4" class="d-box gateb" x="525" y="25" width="130" height="52" rx="9"/>
           <text class="d-title" x="590" y="47" text-anchor="middle">Pull request</text><text class="d-sub" x="590" y="65" text-anchor="middle">CI reruns checks</text>
           <circle id="Ai5" class="ind" cx="642" cy="36" r="5"/>
@@ -363,7 +363,7 @@ pre.code b { color: var(--gate); font-weight: 500; }
           <path id="ApO4" class="d-edge" d="M655 51 H688" marker-end="url(#Aah)"/>
           <path class="d-zoom" d="M340 77 L300 120 M490 77 L530 120"/>
           <rect class="d-panel" x="20" y="120" width="780" height="380" rx="12"/>
-          <text class="d-lane" x="36" y="140">INNER LOOP · GAP-TRAP HARNESS</text>
+          <text class="d-lane" x="36" y="140">THE HARNESS</text>
           <path id="ApDown" class="d-edge" d="M415 77 C415 112 86 190 86 257" marker-end="url(#Aah)"/>
           <path id="ApUp" class="d-edge" d="M650 273 V79" marker-end="url(#Aah)"/>
           <path id="Alearn" class="d-edge learn" d="M745 77 V205 H122 V256" marker-end="url(#AahG)"/>
@@ -428,7 +428,7 @@ pre.code b { color: var(--gate); font-weight: 500; }
           <button type="button" data-step="4">5</button><button type="button" data-step="5">6</button></span>
         </div>
         <ol class="steps">
-          <li><span class="num">STEP 1 OF 6</span><b>Spec and tasks, unchanged.</b> SDD still defines what to build. gap-trap works inside the "build a task" step.</li>
+          <li><span class="num">STEP 1 OF 6</span><b>Request to acceptance lines.</b> <code>/gap-trap build</code> turns the request into acceptance lines with IDs, and asks one round of questions only where an answer changes what gets built.</li>
           <li><span class="num">STEP 2 OF 6</span><b>The agent loads the rulebook.</b> gap-trap wrote it from the code and git history. Rules are numbered, and any rule a script can check names that check. Contracts give one approved path per area. For example, all HTTP goes through <code>http.ts</code>, which adds the auth token, and all logging goes through the logger, which redacts tokens. The always-loaded part has a word cap.</li>
           <li><span class="num">STEP 3 OF 6</span><b>A check rejects the change.</b> While debugging, the agent called <code>fetch()</code> directly and added <code>console.log(response)</code>, which would put the auth token in production logs. When it tries to end its turn, Claude Code's Stop hook runs the stop gate, which runs the checks covering the change. Two grep checks fail, one per contract, and the output names each rule and the file. The agent is sent back to fix it.</li>
           <li><span class="num">STEP 4 OF 6</span><b>Checks pass, a fresh agent reviews, the PR opens.</b> The workflow script starts the reviewer and writes its brief: the diff and the acceptance criteria, not the author's account of the work. CI runs the checks again on the PR. A low-risk PR merges itself once the required checks pass. A high-risk one waits for a person.</li>
@@ -722,12 +722,12 @@ Gate:  instruction-gate test</pre>
 <section class="slide" aria-label="Summary" hidden>
   <div class="inner">
     <div class="eyebrow">Summary</div>
-    <h2>SDD alone vs. SDD with gap-trap</h2>
+    <h2>An agent alone vs. an agent in the harness</h2>
     <div class="tbl-wrap">
       <table>
-        <thead><tr><th></th><th>SDD + instructions file</th><th>SDD + gap-trap</th></tr></thead>
+        <thead><tr><th></th><th>Agent + instructions file</th><th>Agent + gap-trap</th></tr></thead>
         <tbody>
-          <tr><td>What to build</td><td class="b">The spec</td><td class="a">The spec (unchanged)</td></tr>
+          <tr><td>What to build</td><td class="b">The prompt</td><td class="a">Acceptance lines with IDs, each traced to a test</td></tr>
           <tr><td>Following the rules</td><td class="b">Probabilistic, less reliable as context fills</td><td class="a">Checkable rules must pass before the agent stops, and again in CI</td></tr>
           <tr><td>Test quality</td><td class="b">Tests must pass; nothing checks they can fail</td><td class="a">New tests must fail on the old code</td></tr>
           <tr><td>Weakening a test or rule</td><td class="b">Up to the reviewer to notice</td><td class="a">Fails until a named approver allows it</td></tr>
