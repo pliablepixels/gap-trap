@@ -235,12 +235,12 @@ pre.code b { color: var(--gate); font-weight: 500; }
 <!-- 1 -->
 <section class="slide title-slide" aria-label="Title">
   <div class="inner">
-    <div class="eyebrow">Briefing · quality controls for agent-written code</div>
+    <div class="eyebrow">Briefing · a harness for agent-written code</div>
     <div class="brandrow"><img class="logo" src="gap-trap.png" alt="gap-trap logo: a net catching code puzzle pieces"><h1>gap-trap</h1></div>
     <p class="tagline">gap-trap enforces best practices in a way agents can better understand and consistently follow.</p>
     <p class="tagline2">It is also self-improving. Agents will always make some mistakes, so every mistake that gets through becomes a new rule and check.</p>
     <a class="gh big" href="https://github.com/pliablepixels/gap-trap"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg><span>github.com/pliablepixels/gap-trap</span></a>
-    <p class="lead">Writes the rules for coding agents from the codebase and enforces them with scripts that run before the agent can stop and again in CI. One command takes a request to a reviewed pull request. Every bug fix adds a rule and a check, so the rules improve over time. In spec-driven development it is the loop inside each task.</p>
+    <p class="lead">Writes the rules for coding agents from the codebase and enforces them with scripts that run before the agent can stop and again in CI. In Claude Code it is a harness around the agent: a hook won't let the agent end its turn while a check is red, and a workflow script starts every agent and writes its brief. In Codex you get the rules, the pre-commit hook and CI. One command takes a request to a reviewed pull request. Every bug fix adds a rule and a check, so the rules improve over time. In spec-driven development it is the loop inside each task.</p>
   </div>
 </section>
 
@@ -334,11 +334,11 @@ pre.code b { color: var(--gate); font-weight: 500; }
 <section class="slide" aria-label="After: SDD with gap-trap" hidden>
   <div class="inner">
     <div class="eyebrow">After · gap-trap as the inner loop of SDD</div>
-    <h2>A rulebook agents can follow, enforced by scripts</h2>
-    <p class="lead">The spec and tasks stay the same. Inside each task gap-trap adds four things: <b>a rulebook written for agents</b>, <b>checks</b> that run on the agent's machine and in CI, <b>a review by an agent that didn't write the code</b>, and <b>self-improvement</b>, where every miss adds a new rule and check.</p>
+    <h2>The agent works inside a harness</h2>
+    <p class="lead">The spec and tasks stay the same. Inside each task gap-trap is the harness around the agent: <b>a rulebook written for agents</b>, <b>checks</b> that a stop hook runs before the agent can finish and CI runs again, <b>a review by an agent that didn't write the code</b>, and <b>self-improvement</b>, where every miss adds a new rule and check.</p>
     <div class="sys">
       <div class="diagram">
-        <svg id="Asys" viewBox="0 0 820 510" role="img" aria-label="After: the same spec and tasks. Inside each task the agent reads a rulebook, checks reject bad changes locally and in CI, a second agent reviews the result, and both missed bugs and a periodic sweep add rules and checks.">
+        <svg id="Asys" viewBox="0 0 820 510" role="img" aria-label="After: the same spec and tasks. Inside each task the agent reads a rulebook, a stop hook runs the checks and sends red changes back, a fresh agent reviews the result, CI runs the checks again on the pull request, and both bugs found on main and a periodic sweep add rules and checks.">
           <defs>
             <marker id="Aah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="mk" d="M0 0L10 5L0 10z"/></marker>
             <marker id="AahG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="mk g" d="M0 0L10 5L0 10z"/></marker>
@@ -353,26 +353,25 @@ pre.code b { color: var(--gate); font-weight: 500; }
           <rect id="AO3" class="d-box gateb" x="340" y="25" width="150" height="52" rx="9"/>
           <text class="d-title" x="415" y="47" text-anchor="middle">Build a task</text><text class="d-sub" x="415" y="65" text-anchor="middle">gap-trap, below</text>
           <rect id="AO4" class="d-box gateb" x="525" y="25" width="130" height="52" rx="9"/>
-          <text class="d-title" x="590" y="47" text-anchor="middle">Pull request</text><text class="d-sub" x="590" y="65" text-anchor="middle">acceptance listed</text>
+          <text class="d-title" x="590" y="47" text-anchor="middle">Pull request</text><text class="d-sub" x="590" y="65" text-anchor="middle">CI reruns checks</text>
           <circle id="Ai5" class="ind" cx="642" cy="36" r="5"/>
           <rect id="AO5" class="d-box" x="690" y="25" width="110" height="52" rx="9"/>
-          <text class="d-title" x="745" y="47" text-anchor="middle">Merged</text><text class="d-sub" x="745" y="65" text-anchor="middle">into main</text>
+          <text class="d-title" x="745" y="47" text-anchor="middle">Merged</text><text class="d-sub" x="745" y="65" text-anchor="middle">auto, or a person</text>
           <path id="ApO1" class="d-edge" d="M150 51 H183" marker-end="url(#Aah)"/>
           <path id="ApO2" class="d-edge" d="M305 51 H338" marker-end="url(#Aah)"/>
           <path class="d-edge" d="M490 51 H523" marker-end="url(#Aah)"/>
           <path id="ApO4" class="d-edge" d="M655 51 H688" marker-end="url(#Aah)"/>
           <path class="d-zoom" d="M340 77 L300 120 M490 77 L530 120"/>
           <rect class="d-panel" x="20" y="120" width="780" height="380" rx="12"/>
-          <text class="d-lane" x="36" y="140">INNER LOOP · GAP-TRAP</text>
+          <text class="d-lane" x="36" y="140">INNER LOOP · GAP-TRAP HARNESS</text>
           <path id="ApDown" class="d-edge" d="M415 77 C415 112 86 190 86 257" marker-end="url(#Aah)"/>
-          <path id="ApUp" class="d-edge" d="M720 301 H785 V100 H590 V79" marker-end="url(#Aah)"/>
+          <path id="ApUp" class="d-edge" d="M650 273 V79" marker-end="url(#Aah)"/>
+          <path id="Alearn" class="d-edge learn" d="M745 77 V205 H122 V256" marker-end="url(#AahG)"/>
+          <text class="d-lbl g" x="400" y="197" text-anchor="middle">bug reached main → fix PR adds a rule + a check</text>
+          <g id="Ainc" class="ghost"><circle class="d-inc" cx="745" cy="140" r="11"/><text class="d-inc-t" x="745" y="144.5" text-anchor="middle">!</text>
+            <text class="d-lbl f" x="731" y="144" text-anchor="end">bug on main</text></g>
 
           <g transform="translate(35 140) scale(.92)">
-            <path id="Alearn" class="d-edge learn" d="M697 145 V60 H95 V128" marker-end="url(#AahG)"/>
-            <text class="d-lbl g" x="396" y="50" text-anchor="middle">bug reached main → fix PR adds a rule + a check</text>
-            <g id="Ainc" class="ghost"><circle class="d-inc" cx="697" cy="100" r="11"/><text class="d-inc-t" x="697" y="104.5" text-anchor="middle">!</text>
-              <text class="d-lbl f" x="686" y="88" text-anchor="end">bug found later</text></g>
-
             <rect id="Arules" class="d-box" x="20" y="130" width="150" height="90" rx="9"/>
             <text class="d-title" x="95" y="160" text-anchor="middle">Rulebook</text>
             <text class="d-sub" x="95" y="180" text-anchor="middle">written from the code</text>
@@ -387,7 +386,7 @@ pre.code b { color: var(--gate); font-weight: 500; }
 
             <rect id="Agate" class="d-box gateb" x="400" y="95" width="200" height="160" rx="9"/>
             <rect class="d-stripes" x="401" y="96" width="198" height="10" fill="url(#Astripes)"/>
-            <text class="d-title" x="500" y="131" text-anchor="middle">Checks: local, then CI</text>
+            <text class="d-title" x="500" y="131" text-anchor="middle">Checks: stop hook, then CI</text>
             <circle class="ind" id="Ai1" cx="417" cy="155" r="6"/><text class="d-row" x="430" y="159">Used the approved path?</text>
             <circle class="ind" id="Ai2" cx="417" cy="180" r="6"/><text class="d-row" x="430" y="184">Test fails on old code?</text>
             <circle class="ind" id="Ai3" cx="417" cy="205" r="6"/><text class="d-row" x="430" y="209">Problem counts not up?</text>
@@ -395,11 +394,11 @@ pre.code b { color: var(--gate); font-weight: 500; }
             <path id="Amerge" class="d-edge" d="M600 175 H648" marker-end="url(#Aah)"/>
             <text class="d-lbl" x="624" y="166" text-anchor="middle">pass</text>
             <path id="Afail" class="d-edge fail" d="M500 255 C500 305 285 305 285 212" marker-end="url(#AahF)"/>
-            <text class="d-lbl f" x="392" y="312" text-anchor="middle">fail: error names rule + file</text>
+            <text class="d-lbl f" x="392" y="312" text-anchor="middle">red: the hook sends it back, naming rule + file</text>
 
             <rect id="Afin" class="d-box" x="650" y="145" width="95" height="60" rx="9"/>
             <text class="d-title" x="697" y="172" text-anchor="middle">Review</text>
-            <text class="d-sub" x="697" y="190" text-anchor="middle">another agent</text>
+            <text class="d-sub" x="697" y="190" text-anchor="middle">a fresh agent</text>
 
             <path class="d-edge" d="M697 205 V350 H220"/>
             <g class="commits">
@@ -431,10 +430,10 @@ pre.code b { color: var(--gate); font-weight: 500; }
         <ol class="steps">
           <li><span class="num">STEP 1 OF 6</span><b>Spec and tasks, unchanged.</b> SDD still defines what to build. gap-trap works inside the "build a task" step.</li>
           <li><span class="num">STEP 2 OF 6</span><b>The agent loads the rulebook.</b> gap-trap wrote it from the code and git history. Rules are numbered, and any rule a script can check names that check. Contracts give one approved path per area. For example, all HTTP goes through <code>http.ts</code>, which adds the auth token, and all logging goes through the logger, which redacts tokens. The always-loaded part has a word cap.</li>
-          <li><span class="num">STEP 3 OF 6</span><b>A check rejects the change.</b> While debugging, the agent called <code>fetch()</code> directly and added <code>console.log(response)</code>, which would put the auth token in production logs. When it tries to end its turn, the stop gate runs the checks. Two grep checks fail, one per contract, and the output names each rule and the file. The agent is sent back to fix it.</li>
-          <li><span class="num">STEP 4 OF 6</span><b>Checks pass, a second agent reviews, the PR opens.</b> The reviewer gets the diff and the acceptance criteria, not the author's account of the work. CI runs the checks again on the PR. A low-risk PR merges itself once the required checks pass. A high-risk one waits for a person.</li>
-          <li><span class="num">STEP 5 OF 6</span><b>Self-improving: a miss becomes a rule.</b> When a bug, a review comment, or a wasted session shows a gap, the rulebook tells the agent to add a rule in the same PR as the fix, plus a check if a script can catch it. A person approves the rule change. After that, CI catches a repeat.</li>
-          <li><span class="num">STEP 6 OF 6</span><b>Periodic sweep.</b> Someone runs <code>/gap-trap refine</code>. It reads git history and the run ledger (a local log of which checks went red and what reviews found) since the last sweep. It It finds reverts and areas that keep getting fixed, then opens one PR that proposes new checks and deletes rules that never prevented anything.</li>
+          <li><span class="num">STEP 3 OF 6</span><b>A check rejects the change.</b> While debugging, the agent called <code>fetch()</code> directly and added <code>console.log(response)</code>, which would put the auth token in production logs. When it tries to end its turn, Claude Code's Stop hook runs the stop gate, which runs the checks covering the change. Two grep checks fail, one per contract, and the output names each rule and the file. The agent is sent back to fix it.</li>
+          <li><span class="num">STEP 4 OF 6</span><b>Checks pass, a fresh agent reviews, the PR opens.</b> The workflow script starts the reviewer and writes its brief: the diff and the acceptance criteria, not the author's account of the work. CI runs the checks again on the PR. A low-risk PR merges itself once the required checks pass. A high-risk one waits for a person.</li>
+          <li><span class="num">STEP 5 OF 6</span><b>Self-improving: a miss becomes a rule.</b> When a bug reaches main, or a review comment or a wasted session shows a gap, the rulebook tells the agent to add a rule in the same PR as the fix, plus a check if a script can catch it. A person approves the rule change. After that, CI catches a repeat.</li>
+          <li><span class="num">STEP 6 OF 6</span><b>Periodic sweep.</b> Someone runs <code>/gap-trap refine</code>. It reads git history and the run ledger (a local log of which checks went red and what reviews found) since the last sweep. It finds reverts and areas that keep getting fixed, then opens one PR that proposes new checks and deletes rules that never prevented anything.</li>
         </ol>
       </div>
     </div>
@@ -538,10 +537,10 @@ Gate:  instruction-gate test</pre>
     <h2>The agent can't skip the checks or weaken them</h2>
     <div class="checks">
       <article class="card">
-        <header><span class="n">5</span><h3>Stop gate</h3><span class="how">hook in Claude Code</span></header>
+        <header><span class="n">5</span><h3>Stop gate</h3><span class="how">Stop and SubagentStop hooks in Claude Code</span></header>
         <p class="what">When an agent tries to end its turn, the checks covering its change run. While one is red, it can't stop.</p>
         <div class="ex without"><span class="lab">Without</span><p>The agent says "done, all tests pass". It never ran them.</p></div>
-        <div class="ex with"><span class="lab">With</span><p>The agent gets the failure back and keeps working: <code class="out">a gate is red (exit 1) over 3 changed file(s); fix the cause before stopping</code></p></div>
+        <div class="ex with"><span class="lab">With</span><p>The agent gets the failure back and keeps working: <code class="out">a gate is red (exit 1) over 3 changed file(s); fix the cause before stopping (AGENTS.md P3, P4). Block 1 of 3.</code></p></div>
         <p class="note">After three blocks in a row it lets the agent stop and tells it to report the red check. CI still refuses the change.</p>
       </article>
       <article class="card">
@@ -738,6 +737,7 @@ Gate:  instruction-gate test</pre>
           <tr><td>Writing the instructions</td><td class="b">Short file written from memory</td><td class="a">Generated from the code and history, one fixed rule format</td></tr>
           <tr><td>Keeping them current</td><td class="b">Grow and go stale</td><td class="a">Word-capped, every reference verified</td></tr>
           <tr><td>Learning from mistakes</td><td class="b">Up to whoever fixes it, often a text note</td><td class="a">Fix PR adds a rule and check; sweep proposes more and prunes</td></tr>
+          <tr><td>Who runs the loop</td><td class="b">The agent, from its instructions</td><td class="a">In Claude Code, hooks and a workflow script; in Codex, the agent, from the rulebook</td></tr>
           <tr><td>Misconfigured checks</td><td class="b">Can pass silently</td><td class="a">Fail CI</td></tr>
         </tbody>
       </table>
@@ -961,8 +961,9 @@ makePlayer('Asys', ({ $, sleep, along, tween, on }) => [
     on('AO5', 'won'); await sleep(g, 1800);
   },
   async (g) => {
-    on('Afin', 'hot'); on('Ainc', 'show'); await sleep(g, 900);
-    on('Alearn', 'hot'); await along(g, 'Alearn', 'Atoki', 2400);
+    on('AO5', 'hot'); on('Ainc', 'show'); await sleep(g, 900);
+    on('Alearn', 'hot'); await along(g, 'Alearn', 'Atok', 2400);
+    $('Atok').classList.remove('show');
     on('Arules', 'won'); $('Abadge-t').textContent = '+1 rule'; on('Abadge', 'show'); await sleep(g, 2400);
   },
   async (g) => {
